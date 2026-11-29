@@ -24,7 +24,7 @@
 //    cache fallback when offline. Hashed assets and images are cache-first.
 //
 // BUILD: 2026-11-28-02
-const CACHE_NAME = 'freeder-2026-11-28-02';
+const CACHE_NAME = 'freeder-2026-11-29-01';
 const VERSION = '2026-11-28-02';
 const CONTENT_CACHE_NAME = 'freeder-content-v1';
 
@@ -48,6 +48,9 @@ const swStats = {
   fetchErrors: 0,
   lastError: null,
 };
+
+// Test hook: see FREEDER_TEST_BLOCK_REMOTE in the message handler.
+let TEST_BLOCK_REMOTE = false;
 
 self.addEventListener('install', (event) => {
   console.log('[SW] Install, cache:', CACHE_NAME);
@@ -196,6 +199,12 @@ self.addEventListener('fetch', (event) => {
         return found.response;
       }
       swStats.cacheMisses++;
+      // Test hook: cross-origin fetches fail instantly instead of hanging on
+      // unreachable hosts (see FREEDER_TEST_BLOCK_REMOTE above).
+      if (TEST_BLOCK_REMOTE && url.origin !== self.location.origin) {
+        swStats.fetchErrors++;
+        return new Response('Blocked by FREEDER_TEST_BLOCK_REMOTE', { status: 502 });
+      }
       swStats.networkFetches++;
       try {
         const networkResponse = await fetch(request);
@@ -253,6 +262,11 @@ async function cacheUrls(urls, client, id) {
 self.addEventListener('message', (event) => {
   const data = event.data;
   if (data === 'SKIP_WAITING') { self.skipWaiting(); return; }
+  // Test hook (set only by the e2e tests): fail every cross-origin fetch
+  // instantly. Makes replay hermetic — direct and public-fallback proxy routes
+  // burn real wall-time on hosts the test sandbox cannot reach. Same-origin
+  // fetches (the local feed/img proxy) are unaffected.
+  if (data === 'FREEDER_TEST_BLOCK_REMOTE') { TEST_BLOCK_REMOTE = true; return; }
   if (data === 'GET_SW_VERSION') {
     event.source?.postMessage({ type: 'SW_VERSION', version: VERSION, cacheName: CACHE_NAME });
     return;
