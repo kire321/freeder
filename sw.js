@@ -23,9 +23,9 @@
 // 7. Navigations are NETWORK-FIRST (fresh app on every visit when online) with
 //    cache fallback when offline. Hashed assets and images are cache-first.
 //
-// BUILD: 2026-11-28-02
-const CACHE_NAME = 'freeder-2026-12-02-01';
-const VERSION = '2026-11-28-02';
+// BUILD: 2026-12-04-01
+const CACHE_NAME = 'freeder-2026-12-04-01';
+const VERSION = '2026-12-04-01';
 const CONTENT_CACHE_NAME = 'freeder-content-v1';
 
 // Assets cached at install, each INDIVIDUALLY (Promise.allSettled semantics:
@@ -161,6 +161,22 @@ function isNavigation(request) {
     || (request.method === 'GET' && request.headers.get('accept') || '').includes('text/html');
 }
 
+// Same-origin app shell assets ONLY. 2026-12-04 quota incident: the old
+// blanket "cache every successful response" policy let list thumbnails,
+// article-view images of NON-downloaded articles and 2.6MB proxied feed
+// responses pile up invisibly — Chrome pads every OPAQUE CacheStorage entry
+// with multiple MB of quota (measured 3.6–10.5MB per 200KB image), so ~95
+// leaked opaque entries cost ~700MB and Chrome evicted the origin daily.
+// Only these assets may be written outside the explicit CACHE_URLS path.
+function isOwnAsset(u) {
+  if (u.origin !== self.location.origin) return false;
+  const scope = new URL(self.registration.scope).pathname;
+  const p = u.pathname;
+  return p.includes('/assets/')
+    || p === scope || p === scope + 'index.html'
+    || /\/(manifest\.json|icon-192x192\.png|icon-512x512\.png|favicon\.ico)$/.test(p);
+}
+
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET') return;
@@ -189,66 +205,190 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Everything else (images above all): cache-first across ALL freeder caches,
-  // background-migrate legacy hits, then network with on-the-fly caching.
-  event.respondWith(
-    findInAnyCache(request).then(async (found) => {
+  // Own assets: cache-first across ALL freeder caches, background-migrate
+  // legacy hits, then network with on-the-fly caching. (These are CORS/basic
+  // responses — no opaque padding.)
+  if (isOwnAsset(url)) {
+    event.respondWith(
+      findInAnyCache(request).then(async (found) => {
+        if (found) {
+          swStats.cacheHits++;
+          if (!found.isCurrent) migrateToCurrentCache(request, found.response).catch(() => {});
+          return found.response;
+        }
+        swStats.cacheMisses++;
+        if (TEST_BLOCK_REMOTE && url.origin !== self.location.origin) {
+          swStats.fetchErrors++;
+          return new Response('Blocked by FREEDER_TEST_BLOCK_REMOTE', { status: 502 });
+        }
+        swStats.networkFetches++;
+        try {
+          const networkResponse = await fetch(request);
+          if (isCacheable(networkResponse)) await tryCachePut(request, networkResponse.clone());
+          return networkResponse;
+        } catch (err) {
+          swStats.fetchErrors++;
+          return new Response('Offline', { status: 503, headers: { 'X-Freeder-Offline': '1' } });
+        }
+      })
+    );
+    return;
+  }
+
+  // Images: serve from cache (explicit CACHE_URLS prefetch only ever writes
+  // here — browsing a list or an undownloaded article must NOT cache
+  // anything), then network WITHOUT caching.
+  if (request.destination === 'image') {
+    event.respondWith((async () => {
+      const found = await findInAnyCache(request);
       if (found) {
         swStats.cacheHits++;
         if (!found.isCurrent) migrateToCurrentCache(request, found.response).catch(() => {});
-        return found.response;
+        const r = found.response;
+        // A 'cors' response stored by CACHE_URLS cannot be handed verbatim to
+        // a no-cors <img> request — rewrap its (readable) body as a basic
+        // response with just the content type.
+        if (r.type === 'cors') {
+          const headers = new Headers();
+          const ct = r.headers.get('content-type');
+          if (ct) headers.set('content-type', ct);
+          return new Response(r.body, { status: 200, headers });
+        }
+        return r;
       }
       swStats.cacheMisses++;
-      // Test hook: cross-origin fetches fail instantly instead of hanging on
-      // unreachable hosts (see FREEDER_TEST_BLOCK_REMOTE above).
       if (TEST_BLOCK_REMOTE && url.origin !== self.location.origin) {
         swStats.fetchErrors++;
         return new Response('Blocked by FREEDER_TEST_BLOCK_REMOTE', { status: 502 });
       }
       swStats.networkFetches++;
       try {
-        const networkResponse = await fetch(request);
-        if (isCacheable(networkResponse)) await tryCachePut(request, networkResponse.clone());
-        return networkResponse;
+        return await fetch(request);
       } catch (err) {
         swStats.fetchErrors++;
         return new Response('Offline', { status: 503, headers: { 'X-Freeder-Offline': '1' } });
       }
-    })
-  );
+    })());
+    return;
+  }
+
+  // Everything else (feed syncs, article backfills through the proxy):
+  // NETWORK ONLY — never serve a cached feed (it would freeze syncs on stale
+  // XML) and never cache one (2.6MB × 49 feeds of pure waste).
+  event.respondWith((async () => {
+    swStats.networkFetches++;
+    try {
+      return await fetch(request);
+    } catch (err) {
+      swStats.fetchErrors++;
+      return new Response('Offline', { status: 503, headers: { 'X-Freeder-Offline': '1' } });
+    }
+  })());
 });
 
-// Bulk image prefetch. NO-CORS on purpose (lesson #5): opaque responses cache
-// fine and display in <img>. Small worker pool — sequential fetching of
-// hundreds of images per sync stalls onSyncDone for minutes otherwise.
-// Per-URL retry, exact-version skip, progress reported back to the page.
-async function cacheUrls(urls, client, id) {
+// Bulk image prefetch. CORS-FIRST (2026-12-04): a 'cors'/'basic' entry costs
+// its real bytes in quota, while an OPAQUE entry is padded by Chrome to
+// multiple megabytes each (measured 3.6–10.5MB per 200KB image). Order per
+// URL: direct CORS (hosts that send ACAO) → the configured proxy as CORS
+// (it must send ACAO — feeds already rely on that) → last resort opaque
+// no-cors (legacy behavior: display-only image beats no image, at padded
+// quota cost). Small worker pool; per-URL retry; exact-version skip.
+function viaTemplate(template, url) {
+  return template.includes('{url}')
+    ? template.replace('{url}', encodeURIComponent(url))
+    : template + encodeURIComponent(url);
+}
+
+async function fetchImageForCache(url, proxyTemplate) {
+  try {
+    const r = await fetch(new Request(url, { mode: 'cors', credentials: 'omit' }));
+    swStats.networkFetches++;
+    if (r.ok) return { response: r, requestKey: url };
+  } catch (err) {
+    swStats.fetchErrors++;
+  }
+  if (proxyTemplate) {
+    try {
+      const r = await fetch(new Request(viaTemplate(proxyTemplate, url), { mode: 'cors', credentials: 'omit' }));
+      swStats.networkFetches++;
+      if (r.ok) return { response: r, requestKey: url };
+    } catch (err) {
+      swStats.fetchErrors++;
+    }
+  }
+  try {
+    const req = new Request(url, { mode: 'no-cors' });
+    const r = await fetch(req);
+    swStats.networkFetches++;
+    if (r.ok || r.status === 0) return { response: r, requestKey: req };
+  } catch (err) {
+    swStats.fetchErrors++;
+  }
+  return null;
+}
+
+async function cacheUrls(urls, proxyTemplate, client, id) {
   const unique = [...new Set(urls)];
-  const results = { total: unique.length, alreadyCached: 0, cached: [], failed: [] };
+  const results = { total: unique.length, alreadyCached: 0, cached: [], failed: [], sizes: {} };
   const queue = [...unique];
+  // Quota accounting, measured not estimated: navigator.storage.estimate()
+  // does not reliably reflect CacheStorage DELETES (observed stuck at the
+  // high-water mark in headless Chromium 2026-12-04), so the app budgets on
+  // byte counts WE measured. Opaque fallbacks are charged a flat padded cost
+  // (Chrome pads each opaque entry by multiple MB — measured 3.6–10.5MB per
+  // 200KB image) even though their real bytes are smaller.
+  const OPAQUE_PADDED_BYTES = 8 * 1024 * 1024;
+  const measureResponse = async (resp) => {
+    try {
+      if (!resp) return 0;
+      if (resp.type === 'opaque') return OPAQUE_PADDED_BYTES;
+      const len = Number(resp.headers.get('content-length'));
+      if (Number.isFinite(len) && len > 0) return len;
+      return (await resp.blob()).size;
+    } catch {
+      return 0;
+    }
+  };
+  const measureCached = async (url) => {
+    for (const name of freederCaches(await caches.keys()).filter((n) => n !== CONTENT_CACHE_NAME)) {
+      const cache = await caches.open(name);
+      const hit = await cache.match(url, { ignoreVary: true });
+      if (hit) return measureResponse(hit);
+    }
+    return 0;
+  };
   const worker = async () => {
     while (queue.length > 0) {
       const url = queue.shift();
       if (url === undefined) break;
       try {
         const existing = await findExactInAnyCache(url);
-        if (existing) { results.alreadyCached++; continue; }
+        if (existing) {
+          results.alreadyCached++;
+          const size = await measureCached(url);
+          if (size > 0) results.sizes[url] = size;
+          continue;
+        }
         let ok = false;
+        let size = 0;
         for (let attempt = 0; attempt < 2 && !ok; attempt++) {
           try {
-            // Cache under a NO-CORS request: an opaque cross-origin response
-            // cannot be stored under a cors-mode request, and <img> lookups
-            // arrive as no-cors anyway (must match the cache key kind).
-            const req = new Request(url, { mode: 'no-cors' });
-            const resp = await fetch(req);
-            swStats.networkFetches++;
-            if (isCacheable(resp)) ok = await tryCachePut(req, resp);
+            const got = await fetchImageForCache(url, proxyTemplate);
+            if (got && isCacheable(got.response)) {
+              // Measure a CLONE — measuring may consume the body via blob().
+              size = await measureResponse(got.response.clone());
+              ok = await tryCachePut(got.requestKey, got.response);
+            }
           } catch (err) {
             swStats.fetchErrors++;
           }
         }
-        if (ok) results.cached.push(url);
-        else results.failed.push(url);
+        if (ok) {
+          results.cached.push(url);
+          if (size > 0) results.sizes[url] = size;
+        } else {
+          results.failed.push(url);
+        }
       } catch {
         results.failed.push(url);
       }
@@ -276,7 +416,46 @@ self.addEventListener('message', (event) => {
     return;
   }
   if (data && data.type === 'CACHE_URLS' && Array.isArray(data.urls)) {
-    event.waitUntil(cacheUrls(data.urls, event.source, data.id));
+    event.waitUntil(cacheUrls(data.urls, data.proxyTemplate || '', event.source, data.id));
+    return;
+  }
+  // App-driven housekeeping (2026-12-04 quota fix): delete every cached entry
+  // that is neither in the keep-list nor an app-shell asset — leaked preview
+  // thumbnails, stale feed responses, pre-fix opaque junk — across ALL
+  // freeder cache generations. Kept entries stay where they are (opaque
+  // legacy bodies are unreadable, so the app re-fetches proper CORS copies on
+  // the next sync rather than migrating them).
+  if (data && data.type === 'PRUNE_IMAGES' && Array.isArray(data.keep)) {
+    event.waitUntil((async () => {
+      const keep = new Set(data.keep);
+      let deleted = 0;
+      for (const name of freederCaches(await caches.keys())) {
+        const cache = await caches.open(name);
+        for (const req of await cache.keys()) {
+          if (keep.has(req.url)) continue;
+          const u = new URL(req.url);
+          if (u.origin === self.location.origin && isOwnAsset(u)) continue;
+          await cache.delete(req);
+          deleted++;
+        }
+      }
+      event.source?.postMessage({ type: 'PRUNE_IMAGES_DONE', deleted, id: data.id });
+    })());
+    return;
+  }
+  // Exact-URL deletion across all freeder caches (quota eviction of
+  // oldest-first image sets by the app).
+  if (data && data.type === 'DELETE_URLS' && Array.isArray(data.urls)) {
+    event.waitUntil((async () => {
+      let deleted = 0;
+      for (const name of freederCaches(await caches.keys())) {
+        const cache = await caches.open(name);
+        for (const u of data.urls) {
+          if (await cache.delete(u)) deleted++;
+        }
+      }
+      event.source?.postMessage({ type: 'DELETE_URLS_DONE', deleted, id: data.id });
+    })());
     return;
   }
   if (data === 'GET_SW_CACHE_LIST') {
