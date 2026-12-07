@@ -24,7 +24,7 @@
 //    cache fallback when offline. Hashed assets and images are cache-first.
 //
 // BUILD: 2026-12-04-01
-const CACHE_NAME = 'freeder-2026-12-07-01';
+const CACHE_NAME = 'freeder-2026-12-07-02';
 const VERSION = '2026-12-04-01';
 const CONTENT_CACHE_NAME = 'freeder-content-v1';
 
@@ -36,6 +36,7 @@ const STATIC_ASSETS = [
   'manifest.json',
   'icon-192x192.png',
   'icon-512x512.png',
+  'all-caught-up.png',
 ];
 
 const swStats = {
@@ -174,7 +175,7 @@ function isOwnAsset(u) {
   const p = u.pathname;
   return p.includes('/assets/')
     || p === scope || p === scope + 'index.html'
-    || /\/(manifest\.json|icon-192x192\.png|icon-512x512\.png|favicon\.ico)$/.test(p);
+    || /\/(manifest\.json|icon-192x192\.png|icon-512x512\.png|all-caught-up\.png|favicon\.ico)$/.test(p);
 }
 
 self.addEventListener('fetch', (event) => {
