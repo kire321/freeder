@@ -23,9 +23,9 @@
 // 7. Navigations are NETWORK-FIRST (fresh app on every visit when online) with
 //    cache fallback when offline. Hashed assets and images are cache-first.
 //
-// BUILD: 2026-12-04-01
-const CACHE_NAME = 'freeder-2026-12-07-03';
-const VERSION = '2026-12-04-01';
+// BUILD: 2026-12-08-01
+const CACHE_NAME = 'freeder-2026-12-08-01';
+const VERSION = '2026-12-08-01';
 const CONTENT_CACHE_NAME = 'freeder-content-v1';
 
 // Assets cached at install, each INDIVIDUALLY (Promise.allSettled semantics:
@@ -400,6 +400,51 @@ async function cacheUrls(urls, proxyTemplate, client, id) {
   if (client) client.postMessage({ type: 'CACHE_URLS_DONE', results, id });
 }
 
+// Decode-verify cached images (2026-12-08): Cache API membership says nothing
+// about whether the stored bytes are a DECODABLE image. The feed proxy once
+// round-tripped upstream bodies through JavaScript text(), which re-encodes
+// non-UTF-8 bytes as U+FFFD — every binary image that went through it was
+// cached as a 200 with the right content-type and garbage bytes (SMBC:
+// no ACAO → always proxied → whole comic unreadable offline). The SW is the
+// only context where OPAQUE entry bodies are readable, so the decode check
+// happens here; undecodable entries are re-fetched by the app's repair pass.
+async function verifyImages(urls, client, id) {
+  const result = { verified: [], undecodable: [], sizes: {} };
+  const queue = [...new Set(urls)];
+  const OPAQUE_PADDED_BYTES = 8 * 1024 * 1024;
+  const worker = async () => {
+    while (queue.length > 0) {
+      const url = queue.shift();
+      if (url === undefined) break;
+      try {
+        const found = await findExactInAnyCache(url);
+        if (!found) continue; // absent — the app's membership check handles those
+        const resp = found.response;
+        const ct = (resp.headers.get('content-type') || '').toLowerCase();
+        if (ct.includes('svg') || /\.svg([?#]|$)/i.test(url)) {
+          // Text formats survived the text() round-trip losslessly, and
+          // createImageBitmap can't parse SVG anyway — trust them.
+          result.verified.push(url);
+          continue;
+        }
+        const buf = await resp.arrayBuffer();
+        try {
+          await createImageBitmap(new Blob([buf], { type: ct.startsWith('image/') ? ct : '' }));
+          result.verified.push(url);
+        } catch {
+          result.undecodable.push(url);
+        }
+        result.sizes[url] = resp.type === 'opaque' ? OPAQUE_PADDED_BYTES : buf.byteLength;
+      } catch (err) {
+        // Body unreadable — treat as undecodable so the app re-fetches.
+        result.undecodable.push(url);
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(4, queue.length || 1) }, worker));
+  if (client) client.postMessage({ type: 'VERIFY_IMAGES_DONE', result, id });
+}
+
 self.addEventListener('message', (event) => {
   const data = event.data;
   if (data === 'SKIP_WAITING') { self.skipWaiting(); return; }
@@ -418,6 +463,10 @@ self.addEventListener('message', (event) => {
   }
   if (data && data.type === 'CACHE_URLS' && Array.isArray(data.urls)) {
     event.waitUntil(cacheUrls(data.urls, data.proxyTemplate || '', event.source, data.id));
+    return;
+  }
+  if (data && data.type === 'VERIFY_IMAGES' && Array.isArray(data.urls)) {
+    event.waitUntil(verifyImages(data.urls, event.source, data.id));
     return;
   }
   // App-driven housekeeping (2026-12-04 quota fix): delete every cached entry
