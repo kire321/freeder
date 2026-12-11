@@ -35,7 +35,14 @@
       //   re-checks sw.js after every deploy
       // - re-check on every load AND every return from background
       // - the SW bumps CACHE_NAME per deploy and skipWaiting()s on install
-      if ('serviceWorker' in navigator) {
+      //
+      // Capacitor migration: NO service worker in the native build. The APK
+      // serves its assets from the bundled app dir (fully offline by
+      // construction), and the Cache API tier is replaced by app-private
+      // files — registering an SW in the WebView would only recreate the
+      // evictable browser-storage dependency this migration exists to escape.
+      var isNativeCap = window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform();
+      if ('serviceWorker' in navigator && !isNativeCap) {
         window.addEventListener('load', function () {
           var swUrl = 'sw.js?v=' + new Date().toISOString().slice(0, 10);
           navigator.serviceWorker.register(swUrl, { updateViaCache: 'none' })
@@ -67,7 +74,7 @@
         });
       }
     </script>
-    <script type="module" crossorigin src="./assets/index-DpDk9uuw.js"></script>
+    <script type="module" crossorigin src="./assets/index-COVpqj2c.js"></script>
     <link rel="stylesheet" crossorigin href="./assets/index-CD6umHei.css">
   </head>
   <body>
