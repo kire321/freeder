@@ -14,7 +14,7 @@
     <link rel="apple-touch-icon" href="./icon-192x192.png" />
     <title>freeder</title>
     <style>
-      /* Theme + background BEFORE React mounts (no white flash). Follows system. */
+      /* Theme + background BEFORE anything loads (no white flash). Follows system. */
       html, body { margin: 0; padding: 0; min-height: 100%; }
       html.dark, html.dark body { background-color: #14100c; color: #efe9df; }
       html:not(.dark), html:not(.dark) body { background-color: #f7f3ec; color: #241f18; }
@@ -29,55 +29,104 @@
         mql.addEventListener('change', setTheme);
       })();
     </script>
-    <script>
-      // Service worker registration (thai-rpg lessons):
-      // - cache-busted URL + updateViaCache:'none' so the browser actually
-      //   re-checks sw.js after every deploy
-      // - re-check on every load AND every return from background
-      // - the SW bumps CACHE_NAME per deploy and skipWaiting()s on install
-      //
-      // Capacitor migration: NO service worker in the native build. The APK
-      // serves its assets from the bundled app dir (fully offline by
-      // construction), and the Cache API tier is replaced by app-private
-      // files — registering an SW in the WebView would only recreate the
-      // evictable browser-storage dependency this migration exists to escape.
-      var isNativeCap = window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform();
-      if ('serviceWorker' in navigator && !isNativeCap) {
-        window.addEventListener('load', function () {
-          var swUrl = 'sw.js?v=' + new Date().toISOString().slice(0, 10);
-          navigator.serviceWorker.register(swUrl, { updateViaCache: 'none' })
-            .then(function (registration) {
-              console.log('[PWA] SW registered:', registration.scope);
-              registration.update();
-              document.addEventListener('visibilitychange', function () {
-                if (!document.hidden) registration.update().catch(function () {});
-              });
-            })
-            .catch(function (error) {
-              console.error('[PWA] SW registration failed:', error);
-            });
+    <!--
+      OTA bootloader — INLINE ON PURPOSE: the service worker precaches this HTML
+      by URL, and an external module chunk would need its own cache plumbing.
+      Keeping the bootloader inline makes the cached page self-sufficient, for
+      both offline PWA boots and the native WebView.
 
-          // Hand the SW this page's own JS/CSS bundles as soon as it controls
-          // the page. Hashed asset names can't be listed in sw.js statically;
-          // without this, the shell loads offline but the bundles 503.
-          function cacheOwnAssets() {
-            var ctl = navigator.serviceWorker.controller;
-            if (!ctl) return;
-            var urls = Array.prototype.map.call(
-              document.querySelectorAll('script[src], link[rel="stylesheet"][href]'),
-              function (el) { return new URL(el.src || el.href, location.href).href; }
-            );
-            if (urls.length) ctl.postMessage({ type: 'CACHE_URLS', urls: urls });
+      PWA: redirect straight into the app (app.html, precached by sw.js).
+      Native: decide between the stock app (app.html, from APK assets) and an
+      OTA-downloaded bundle (/_ota/index.html, served by OtaWebViewClient from
+      app-private storage).
+
+      State machine (markers in app-private files, directory DATA = files/ota/):
+        current/index.html   installed update bundle (written by the OTA client)
+        attempted.json       written HERE before navigating to the update
+        confirmed.json       written by the update's app after a successful init
+      Boot outcomes:
+        no update                        -> stock
+        attempted && !confirmed          -> last update boot FAILED to reach
+                                             init (crash/white screen) ->
+                                             ROLLBACK: delete the update,
+                                             remember its version as rejected,
+                                             boot stock
+        otherwise                        -> write attempted, consume confirmed,
+                                             boot the update
+      Crash before init = attempted stays, confirmed absent = rollback next boot.
+      That is the entire auto-rollback mechanism.
+    -->
+    <script>
+      (function () {
+        var cap = window.Capacitor;
+        var isNative = !!(cap && cap.isNativePlatform && cap.isNativePlatform());
+
+        function boot(target) {
+          if (location.pathname.endsWith(target)) return;
+          location.replace(target);
+        }
+
+        if (!isNative) {
+          boot('app.html');
+          return;
+        }
+
+        var FS = cap.Plugins && cap.Plugins.Filesystem;
+        if (!FS) { boot('app.html'); return; }
+        var DATA = 'DATA';
+
+        function stat(path) {
+          return FS.stat({ path: path, directory: DATA }).then(function () { return true; })
+            .catch(function () { return false; });
+        }
+        function rm(path) {
+          return FS.deleteFile({ path: path, directory: DATA }).catch(function () {})
+            .then(function () { return FS.rmdir({ path: path, directory: DATA, recursive: true }); })
+            .catch(function () {});
+        }
+
+        stat('ota/current/index.html').then(function (hasUpdate) {
+          if (!hasUpdate) {
+            return rm('ota/attempted.json').then(function () {
+              return rm('ota/confirmed.json');
+            }).then(function () { boot('app.html'); });
           }
-          if (navigator.serviceWorker.controller) cacheOwnAssets();
-          navigator.serviceWorker.addEventListener('controllerchange', cacheOwnAssets);
+          return Promise.all([stat('ota/attempted.json'), stat('ota/confirmed.json')]).then(function (m) {
+            var attempted = m[0], confirmed = m[1];
+            if (attempted && !confirmed) {
+              // Rollback: the last update boot never reached the app's init.
+              return FS.readFile({ path: 'ota/current/version.txt', directory: DATA }).then(function (v) {
+                var version = String(v.data).trim();
+                if (version) {
+                  var rejected = JSON.parse(localStorage.getItem('ota-rejected') || '[]');
+                  if (rejected.indexOf(version) === -1) {
+                    rejected.push(version);
+                    localStorage.setItem('ota-rejected', JSON.stringify(rejected));
+                  }
+                }
+              }).catch(function () {}).then(function () {
+                return rm('ota/current');
+              }).then(function () {
+                return rm('ota/attempted.json');
+              }).then(function () {
+                return rm('ota/confirmed.json');
+              }).then(function () { boot('app.html'); });
+            }
+            // Arm the attempt marker BEFORE handing off to the update; consume
+            // any leftover confirmed marker from the previous successful boot.
+            return FS.writeFile({ path: 'ota/attempted.json', data: String(Date.now()), directory: DATA, recursive: true }).then(function () {
+              return confirmed ? rm('ota/confirmed.json') : null;
+            }).then(function () {
+              boot('/_ota/index.html');
+            });
+          });
+        }).catch(function (e) {
+          console.warn('[OTA] bootloader failed, booting stock:', e);
+          boot('app.html');
         });
-      }
+      })();
     </script>
-    <script type="module" crossorigin src="./assets/index-COVpqj2c.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-CD6umHei.css">
   </head>
   <body>
-    <div id="root"></div>
   </body>
 </html>
