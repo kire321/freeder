@@ -41,7 +41,11 @@ jobs:
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           yes | "$SDKMANAGER" --licenses > /dev/null
           "$SDKMANAGER" "build-tools;36.1.0"
-          unzip -q ci-deps/platform-37_r02.zip -d "$ANDROID_HOME/platforms/"
+          # API 37 is not in the stable channel but recent runner images ship
+          # it preinstalled; unzip the vendored copy only when missing.
+          if [ ! -d "$ANDROID_HOME/platforms/android-37.2" ]; then
+            unzip -q ci-deps/platform-37_r02.zip -d "$ANDROID_HOME/platforms/"
+          fi
           mkdir -p "$ANDROID_HOME/licenses"
           cp ci-deps/licenses/* "$ANDROID_HOME/licenses/"
 
