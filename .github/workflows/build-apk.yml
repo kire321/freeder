@@ -32,9 +32,11 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - uses: android-actions/setup-android@v3
       - name: Install SDK components
-        run: sdkmanager "platforms;android-37" "build-tools;36.1.0"
+        # ubuntu-latest ships a full Android SDK; just add what freeder needs.
+        run: |
+          yes | sdkmanager --licenses > /dev/null
+          sdkmanager "platforms;android-37" "build-tools;36.1.0"
 
       - uses: actions/setup-node@v4
         with:
