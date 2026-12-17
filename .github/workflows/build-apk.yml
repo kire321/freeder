@@ -34,9 +34,11 @@ jobs:
 
       - name: Install SDK components
         # ubuntu-latest ships a full Android SDK; just add what freeder needs.
+        # sdkmanager is not on PATH — call it from cmdline-tools.
         run: |
-          yes | sdkmanager --licenses > /dev/null
-          sdkmanager "platforms;android-37" "build-tools;36.1.0"
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses > /dev/null
+          "$SDKMANAGER" "platforms;android-37" "build-tools;36.1.0"
 
       - uses: actions/setup-node@v4
         with:
