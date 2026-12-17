@@ -1,0 +1,25 @@
+{
+  "harvested": "2026-12-03",
+  "specimens": {
+    "grizzle-signed-srcset.html": {
+      "source": "https://research.grizzle.com/p/have-us-treasuries-lost-safe-haven",
+      "kind": "feed-content",
+      "bytes": 26809
+    },
+    "wordpress-srcset.html": {
+      "source": "https://acoup.blog/2026/11/27/michael-taylor-on-combined-arms-operations-a-transhistorical-primer/?utm_source=rss&utm_medium=rss&utm_campaign=michael-taylor-on-combined-arms-operations-a-transhistorical-primer",
+      "kind": "feed-content",
+      "bytes": 56344
+    },
+    "sidecar-double-encoded-item.xml": {
+      "source": "https://newleftreview.org/sidecar/feed",
+      "kind": "feed-item-xml",
+      "bytes": 494
+    },
+    "ghost-paywalled-page.html": {
+      "source": "https://paulkedrosky.com/weekly-etf-bubble-zoo-venezuela-bet-with-no-venezuelan-assets-space-data-centers-with-no-orbital-revenue/",
+      "kind": "page",
+      "bytes": 65525
+    }
+  }
+}

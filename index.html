@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#14100c" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#f7f3ec" media="(prefers-color-scheme: light)" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="description" content="freeder — offline RSS reader. Sync feeds with images, read anywhere." />
+    <link rel="manifest" href="./manifest.json" />
+    <link rel="icon" type="image/png" href="./icon-192x192.png" />
+    <link rel="apple-touch-icon" href="./icon-192x192.png" />
+    <title>freeder</title>
+    <style>
+      /* Theme + background BEFORE anything loads (no white flash). Follows system. */
+      html, body { margin: 0; padding: 0; min-height: 100%; }
+      html.dark, html.dark body { background-color: #14100c; color: #efe9df; }
+      html:not(.dark), html:not(.dark) body { background-color: #f7f3ec; color: #241f18; }
+    </style>
+    <script>
+      (function () {
+        var mql = window.matchMedia('(prefers-color-scheme: dark)');
+        function setTheme(e) {
+          document.documentElement.classList.toggle('dark', e.matches);
+        }
+        setTheme(mql);
+        mql.addEventListener('change', setTheme);
+      })();
+    </script>
+    <!--
+      OTA bootloader — INLINE ON PURPOSE: the service worker precaches this HTML
+      by URL, and an external module chunk would need its own cache plumbing.
+      Keeping the bootloader inline makes the cached page self-sufficient, for
+      both offline PWA boots and the native WebView.
+
+      PWA: redirect straight into the app (app.html, precached by sw.js).
+      Native: decide between the stock app (app.html, from APK assets) and an
+      OTA-downloaded bundle (/_ota/index.html, served by OtaWebViewClient from
+      app-private storage).
+
+      State machine (markers in app-private files, directory DATA = files/ota/):
+        current/index.html   installed update bundle (written by the OTA client)
+        attempted.json       written HERE before navigating to the update
+        confirmed.json       written by the update's app after a successful init
+      Boot outcomes:
+        no update                        -> stock
+        attempted && !confirmed          -> last update boot FAILED to reach
+                                             init (crash/white screen) ->
+                                             ROLLBACK: delete the update,
+                                             remember its version as rejected,
+                                             boot stock
+        otherwise                        -> write attempted, consume confirmed,
+                                             boot the update
+      Crash before init = attempted stays, confirmed absent = rollback next boot.
+      That is the entire auto-rollback mechanism.
+    -->
+    <script>
+      (function () {
+        var cap = window.Capacitor;
+        var isNative = !!(cap && cap.isNativePlatform && cap.isNativePlatform());
+
+        function boot(target) {
+          if (location.pathname.endsWith(target)) return;
+          location.replace(target);
+        }
+
+        if (!isNative) {
+          boot('app.html');
+          return;
+        }
+
+        var FS = cap.Plugins && cap.Plugins.Filesystem;
+        if (!FS) { boot('app.html'); return; }
+        var DATA = 'DATA';
+
+        function stat(path) {
+          return FS.stat({ path: path, directory: DATA }).then(function () { return true; })
+            .catch(function () { return false; });
+        }
+        function rm(path) {
+          return FS.deleteFile({ path: path, directory: DATA }).catch(function () {})
+            .then(function () { return FS.rmdir({ path: path, directory: DATA, recursive: true }); })
+            .catch(function () {});
+        }
+
+        stat('ota/current/index.html').then(function (hasUpdate) {
+          if (!hasUpdate) {
+            return rm('ota/attempted.json').then(function () {
+              return rm('ota/confirmed.json');
+            }).then(function () { boot('app.html'); });
+          }
+          return Promise.all([stat('ota/attempted.json'), stat('ota/confirmed.json')]).then(function (m) {
+            var attempted = m[0], confirmed = m[1];
+            if (attempted && !confirmed) {
+              // Rollback: the last update boot never reached the app's init.
+              // Filesystem v9: string reads are base64 by default — version.txt is UTF8 text.
+              return FS.readFile({ path: 'ota/current/version.txt', directory: DATA, encoding: 'utf8' }).then(function (v) {
+                var version = String(v.data).trim();
+                if (version) {
+                  var rejected = JSON.parse(localStorage.getItem('ota-rejected') || '[]');
+                  if (rejected.indexOf(version) === -1) {
+                    rejected.push(version);
+                    localStorage.setItem('ota-rejected', JSON.stringify(rejected));
+                  }
+                }
+              }).catch(function () {}).then(function () {
+                return rm('ota/current');
+              }).then(function () {
+                return rm('ota/attempted.json');
+              }).then(function () {
+                return rm('ota/confirmed.json');
+              }).then(function () { boot('app.html'); });
+            }
+            // Arm the attempt marker BEFORE handing off to the update; consume
+            // any leftover confirmed marker from the previous successful boot.
+            return FS.writeFile({ path: 'ota/attempted.json', data: String(Date.now()), directory: DATA, recursive: true, encoding: 'utf8' }).then(function () {
+              return confirmed ? rm('ota/confirmed.json') : null;
+            }).then(function () {
+              boot('/_ota/index.html');
+            });
+          });
+        }).catch(function (e) {
+          console.warn('[OTA] bootloader failed, booting stock:', e);
+          boot('app.html');
+        });
+      })();
+    </script>
+  </head>
+  <body>
+  </body>
+</html>

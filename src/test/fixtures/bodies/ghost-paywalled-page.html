@@ -1,0 +1,1104 @@
+<!DOCTYPE html>
+<html lang="en" data-color-scheme="light" class="scroll-smooth">
+  <head>
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+
+    <title>Weekly ETF Bubble Zoo — Venezuela bet with no Venezuelan assets, Space data centers with no orbital revenue</title>
+
+    <meta name="HandheldFriendly" content="True" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+    <meta name="theme-color" content="#1f6edb">
+    <meta name="ghost-theme" content="Brief 1.5.0">
+
+      <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+
+    <link rel="preload stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700;800&display=swap" as="style" onload="this.onload=null;this.rel='stylesheet'" crossorigin>
+  <style>body { --font-headings: var(--gh-font-heading, 'Geist'), sans-serif; }</style>
+
+    <style>body { --font-body: var(--gh-font-body, 'Geist'), sans-serif; }</style>
+
+    <script type="module" src="/assets/built/app.js?v=pG0Cz182GFJwodAx"></script>
+
+    <link rel="stylesheet" type="text/css" href="/assets/built/app.css?v=-wBUvA5lOROEewZ_" />
+
+    <script>
+  let preferredTheme = localStorage.getItem('PREFERRED_COLOR_SCHEME') || `light`;
+  document.documentElement.setAttribute('data-color-scheme', preferredTheme);
+  
+  // Global values needed
+  const THEME_CONFIG = {
+    SITE_URL: 'https://paulkedrosky.com',
+    CONTENT_API_URL: 'https://paulkedrosky.com/ghost/api/content/',
+    CONTENT_API_KEY: '9dca0267ec94d1a8640b4aadca',
+    API_VERSION: 'v6.0',
+    PAGINATION: {
+      POSTS_PER_PAGE: parseInt('12'),
+      CURRENT_PAGE: parseInt(''),
+      NEXT_PAGE: parseInt(''),
+      NEXT_PAGE_LINK: '',
+      MAX_PAGES: parseInt(''), 
+      LAST_PAGE: `` === `` ? true : false,
+      TOTAL: parseInt('')
+    }
+  }
+
+  function hexToRgb(hexColor) {
+    if (hexColor.slice(0, 1) === '#') { hexColor = hexColor.slice(1); }
+    if (hexColor.length === 3) { hexColor = hexColor.split('').map(function (hex) { return hex + hex;}).join(''); }
+    const r = parseInt(hexColor.substr(0,2),16);
+    const g = parseInt(hexColor.substr(2,2),16);
+    const b = parseInt(hexColor.substr(4,2),16);
+
+    return [r,g,b]
+  }
+
+  // Get contrast color;
+  function getColorContrast(hexColor) {
+    const rgb = hexToRgb(hexColor);
+    let yiq = ((rgb[0] * 299) + (rgb[1] * 587) + (rgb[2] * 114)) / 1000;
+    const colorContrast = (yiq >= 128) ? 'dark' : 'light';
+
+    // return
+    return colorContrast
+  };
+
+  function hexToHsl(hexColor) {
+    const rgb = hexToRgb(hexColor);
+
+    // Make r, g, and b fractions of 1
+    const r = rgb[0]/255;
+    const g = rgb[1]/255;
+    const b = rgb[2]/255;
+
+    const max = Math.max(r, g, b), min = Math.min(r, g, b);
+    let h, s, l = (max + min)  /  2;  
+    if ( max == min ) { h = s = 0; } else {
+      let d = max - min;
+      s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+      switch(max){
+        case r: h = (g - b) / d + (g < b ? 6 : 0); break;
+        case g: h = (b - r) / d + 2; break;
+        case b: h = (r - g) / d + 4; break;
+      }
+      h /= 6;
+    }
+
+    return [Math.round(h * 360),Math.round(s * 100),Math.round(l * 100)]
+  }
+
+  function setBrandHSL(hex) {
+    const colorHsl = hexToHsl(hex)
+    document.documentElement.style.setProperty('--color-brand-hsl', `${colorHsl[0]} ${colorHsl[1]}% ${colorHsl[2]}%`);
+    document.documentElement.style.setProperty('--color-brand-contrast', getColorContrast(hex) === 'dark' ? `hsl(${colorHsl[0]} ${colorHsl[1]}% 5%)` : `hsl(${colorHsl[0]} ${colorHsl[1]}% 98%)`);
+  }
+
+  setBrandHSL("#1f6edb");
+</script>
+    
+
+    <link rel="icon" href="https://paulkedrosky.com/content/images/size/w256h256/2023/09/2023-09-18_20-29-34.png" type="image/png">
+    <link rel="canonical" href="https://paulkedrosky.com/weekly-etf-bubble-zoo-venezuela-bet-with-no-venezuelan-assets-space-data-centers-with-no-orbital-revenue/">
+    <meta name="robots" content="max-image-preview:large">
+    <meta name="referrer" content="no-referrer-when-downgrade">
+    
+    <meta property="og:site_name" content="Paul Kedrosky">
+    <meta property="og:type" content="article">
+    <meta property="og:title" content="Weekly ETF Bubble Zoo — Venezuela bet with no Venezuelan assets, Space data centers with no orbital revenue">
+    <meta property="og:description" content="Applied risk, ideas, and complexity">
+    <meta property="og:url" content="https://paulkedrosky.com/weekly-etf-bubble-zoo-venezuela-bet-with-no-venezuelan-assets-space-data-centers-with-no-orbital-revenue/">
+    <meta property="og:image" content="https://paulkedrosky.com/content/images/2025/12/mockup-1.png">
+    <meta property="article:published_time" content="2026-11-20T20:01:21.000Z">
+    <meta property="article:modified_time" content="2026-11-20T20:01:21.000Z">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Weekly ETF Bubble Zoo — Venezuela bet with no Venezuelan assets, Space data centers with no orbital revenue">
+    <meta name="twitter:description" content="Applied risk, ideas, and complexity">
+    <meta name="twitter:url" content="https://paulkedrosky.com/weekly-etf-bubble-zoo-venezuela-bet-with-no-venezuelan-assets-space-data-centers-with-no-orbital-revenue/">
+    <meta name="twitter:image" content="https://paulkedrosky.com/content/images/2025/12/mockup-1.png">
+    <meta name="twitter:label1" content="Written by">
+    <meta name="twitter:data1" content="Paul Kedrosky">
+    <meta name="twitter:site" content="@pkedrosky">
+    <meta property="og:image:width" content="888">
+    <meta property="og:image:height" content="749">
+    
+    <script type="application/ld+json">
+{
+    "@context": "https://schema.org",
+    "@type": "Article",
+    "publisher": {
+        "@type": "Organization",
+        "name": "Paul Kedrosky",
+        "url": "https://paulkedrosky.com/",
+        "logo": {
+            "@type": "ImageObject",
+            "url": "https://paulkedrosky.com/content/images/2023/06/2023-06-03_16-49-37-removebg-preview.png"
+        }
+    },
+    "author": {
+        "@type": "Person",
+        "name": "Paul Kedrosky",
+        "image": {
+            "@type": "ImageObject",
+            "url": "https://www.gravatar.com/avatar/4f2f3a7892d866ddfe86cd5f7970f61c?s=250&r=x&d=mp",
+            "width": 250,
+            "height": 250
+        },
+        "url": "https://paulkedrosky.com/author/paul/",
+        "sameAs": []
+    },
+    "headline": "Weekly ETF Bubble Zoo — Venezuela bet with no Venezuelan assets, Space data centers with no orbital revenue",
+    "url": "https://paulkedrosky.com/weekly-etf-bubble-zoo-venezuela-bet-with-no-venezuelan-assets-space-data-centers-with-no-orbital-revenue/",
+    "datePublished": "2026-11-20T20:01:21.000Z",
+    "dateModified": "2026-11-20T20:01:21.000Z",
+    "mainEntityOfPage": "https://paulkedrosky.com/weekly-etf-bubble-zoo-venezuela-bet-with-no-venezuelan-assets-space-data-centers-with-no-orbital-revenue/"
+}
+    </script>
+
+    <meta name="generator" content="Ghost 6.79">
+    <link rel="alternate" type="application/rss+xml" title="Paul Kedrosky" href="https://paulkedrosky.com/rss/">
+    <script defer src="https://cdn.jsdelivr.net/ghost/portal@~2.72/umd/portal.min.js" data-i18n="true" data-ghost="https://paulkedrosky.com/" data-key="9dca0267ec94d1a8640b4aadca" data-api="https://paulkedrosky.com/ghost/api/content/" data-locale="en" crossorigin="anonymous"></script><style id="gh-members-styles">.gh-post-upgrade-cta-content,
+.gh-post-upgrade-cta {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
+    text-align: center;
+    width: 100%;
+    color: #ffffff;
+    font-size: 16px;
+}
+
+.gh-post-upgrade-cta-content {
+    border-radius: 8px;
+    padding: 40px 4vw;
+}
+
+.gh-post-upgrade-cta h2 {
+    color: #ffffff;
+    font-size: 28px;
+    letter-spacing: -0.2px;
+    margin: 0;
+    padding: 0;
+}
+
+.gh-post-upgrade-cta p {
+    margin: 20px 0 0;
+    padding: 0;
+}
+
+.gh-post-upgrade-cta small {
+    font-size: 16px;
+    letter-spacing: -0.2px;
+}
+
+.gh-post-upgrade-cta a {
+    color: #ffffff;
+    cursor: pointer;
+    font-weight: 500;
+    box-shadow: none;
+    text-decoration: underline;
+}
+
+.gh-post-upgrade-cta a:hover {
+    color: #ffffff;
+    opacity: 0.8;
+    box-shadow: none;
+    text-decoration: underline;
+}
+
+.gh-post-upgrade-cta a.gh-btn {
+    display: block;
+    background: #ffffff;
+    text-decoration: none;
+    margin: 28px 0 0;
+    padding: 8px 18px;
+    border-radius: 4px;
+    font-size: 16px;
+    font-weight: 600;
+}
+
+.gh-post-upgrade-cta a.gh-btn:hover {
+    opacity: 0.92;
+}</style><script async src="https://js.stripe.com/v3/"></script>
+    <script defer src="https://cdn.jsdelivr.net/ghost/sodo-search@~1.9/umd/sodo-search.min.js" data-key="9dca0267ec94d1a8640b4aadca" data-styles="https://cdn.jsdelivr.net/ghost/sodo-search@~1.9/umd/main.css" data-sodo-search="https://paulkedrosky.com/" data-locale="en" crossorigin="anonymous"></script>
+    
+    <link href="https://paulkedrosky.com/webmentions/receive/" rel="webmention">
+    <script defer src="/public/cards.min.js?v=mLGdiz8Ij-Hk3ydN"></script>
+    <link rel="stylesheet" type="text/css" href="/public/cards.min.css?v=WwnU9jw5ancNC8Gc">
+    <script defer src="/public/member-attribution.min.js?v=AKG4hWena9j3yX3I"></script><style>:root {--ghost-accent-color:#1f6edb;}</style>
+    <style>
+hr {
+  background-color: white;
+  margin: 0 0 45px 0;
+  max-width: 600px;
+  border-width: 0;
+}
+
+hr.s1 {
+  height: 5px;
+  border-top: 1px solid black;
+  border-bottom: 2px solid black;
+}
+
+hr.s2 {
+  height: 9px;
+  border-top: 2px solid black;
+  border-bottom: 4px solid black;
+}
+</style>
+<script>
+    document.addEventListener("DOMContentLoaded", function() {
+        var tags = document.querySelectorAll('.post-tag');
+        tags.forEach(function(tag) {
+            tag.style.display = 'none';
+        });
+    });
+</script>
+<style>
+  .koenig-lexical .kg-prose :where(blockquote):not(:where(.not-kg-prose,[class~=not-kg-prose] *)) {
+    font-style: normal !important;
+    font-weight: normal !important;
+  }
+
+  .prose :where(blockquote):not(:where([class~=not-prose],[class~=not-prose] *)) {
+    font-style: normal !important;
+    font-weight: normal !important;
+  }
+</style>
+
+<!-- Portal filtering hook -->
+<script>
+(function () {
+  const TARGET_TEXT = "Four Ideas (Premium members only)";
+
+  // Wait until document.body exists (head-safe)
+  function onBodyReady(fn) {
+    if (document.body) return fn();
+    const obs = new MutationObserver(() => {
+      if (document.body) { obs.disconnect(); fn(); }
+    });
+    obs.observe(document.documentElement, { childList: true, subtree: true });
+  }
+
+  // Normalize text for robust matching
+  const norm = s => (s || "").replace(/\s+/g, " ").trim().toLowerCase();
+
+  // Should we hide for this viewer?
+  function shouldHideForViewer(rootDoc) {
+    // Prefer the body attribute if present; fall back to hiding for everyone if unknown
+    const val = rootDoc && rootDoc.body && rootDoc.body.getAttribute("data-user");
+    if (!val) return true;                 // don’t miss due to timing; be conservative
+    return val === "free-member";          // your policy
+  }
+
+  // Find all candidate sections within a root (document or shadow root)
+  function scrubRoot(root, viewerCheckDoc) {
+    if (!root || !shouldHideForViewer(viewerCheckDoc)) return;
+
+    root.querySelectorAll(".gh-portal-list-toggle-wrapper, .gh-portal-newsletter").forEach(section => {
+      const title = section.querySelector("h3, label, .gh-portal-list-detail h3");
+      if (title && norm(title.textContent).includes(norm(TARGET_TEXT))) {
+        section.remove();
+      }
+    });
+  }
+
+  // Walk the DOM to include any shadow roots
+  function allRoots(startDoc) {
+    const roots = [startDoc];
+    const walker = document.createTreeWalker(startDoc, NodeFilter.SHOW_ELEMENT);
+    let node;
+    while ((node = walker.nextNode())) {
+      if (node.shadowRoot) roots.push(node.shadowRoot);
+    }
+    return roots;
+  }
+
+  function scrubEverywhere(ctxDoc) {
+    // 1) top document + any shadow roots
+    allRoots(ctxDoc).forEach(r => scrubRoot(r, ctxDoc));
+
+    // 2) signup modal iframe (if present)
+    const iframe = ctxDoc.querySelector('iframe[data-testid="portal-popup-frame"]');
+    if (iframe && iframe.contentWindow && iframe.contentDocument) {
+      const idoc = iframe.contentDocument;
+      // run now
+      scrubEverywhere(idoc);
+      // and observe inside the iframe
+      new MutationObserver(() => scrubEverywhere(idoc))
+        .observe(idoc, { childList: true, subtree: true });
+    }
+  }
+
+  function start() {
+    // Run once now…
+    scrubEverywhere(document);
+
+    // …and on any future mutations (Portal re-renders frequently)
+    const obs = new MutationObserver(() => scrubEverywhere(document));
+    obs.observe(document, { childList: true, subtree: true });
+
+    // Also listen for iframe loads explicitly (some browsers need it)
+    const onIframeLoad = (e) => {
+      try {
+        if (e.target && e.target.tagName === "IFRAME") {
+          const idoc = e.target.contentDocument || e.target.contentWindow.document;
+          scrubEverywhere(idoc);
+        }
+      } catch (_) {}
+    };
+    document.addEventListener("load", onIframeLoad, true);
+  }
+
+  onBodyReady(start);
+})();
+</script>
+  </head>
+  <body class="post-template subpixel-antialiased relative overflow-x-hidden bg-bgr text-typ"
+    x-data="{ menuOpen: false }" :class="menuOpen ? 'overflow-hidden' : 'overflow-y-auto'"
+    data-user="visitor"
+    @keydown.escape="menuOpen = false" @keydown.cmk.k="document.querySelector('[data-ghost-search]').click()"
+    x-init="navigator.platform.includes('Win') && document.body.classList.add('is-win')"
+  >
+    <a class="sr-only" href="#main">Skip to content</a>
+
+      <progress value="0" max="100" data-progress-bar 
+    class="appearance-none fixed top-0 w-full h-[5px] bg-transparent z-1100"
+    x-init="$nextTick(() => { document.querySelector('[data-progress-bar]').setAttribute('value',getScrollPercent()) })" 
+    @scroll.window="document.querySelector('[data-progress-bar]').setAttribute('value',getScrollPercent())" 
+  >
+  </progress>
+
+    <header class="px-5 sm:px-6 bg-bgr text-typ whitespace-nowrap text-sm" data-header>
+  <div class="max-w-container mx-auto py-4 md:py-6 flex items-center justify-center gap-2 relative">
+
+    <div class="flex-1 flex justify-start" data-header-brand>
+      <a class="" href="https://paulkedrosky.com" data-brand>
+          <picture  data-logo='default'>
+  <source 
+    srcset="/content/images/size/w100/format/webp/2023/06/2023-06-03_16-49-37-removebg-preview.png 100w, /content/images/size/w320/format/webp/2023/06/2023-06-03_16-49-37-removebg-preview.png 320w, /content/images/size/w640/format/webp/2023/06/2023-06-03_16-49-37-removebg-preview.png 600w"
+    sizes="(max-width: 800px) 200px, 320px"
+    type="image/webp"
+  >
+  <img class="h-(--logo-h-mobile) w-(--logo-w-mobile) md:h-(--logo-h-desktop) md:w-(--logo-w-desktop)"
+    
+    loading="eager"
+    srcset="/content/images/size/w100/format/webp/2023/06/2023-06-03_16-49-37-removebg-preview.png 100w, /content/images/size/w320/format/webp/2023/06/2023-06-03_16-49-37-removebg-preview.png 320w, /content/images/size/w640/format/webp/2023/06/2023-06-03_16-49-37-removebg-preview.png 640w"
+    sizes="(max-width: 800px) 200px, 320px"
+    src="/content/images/size/w30/2023/06/2023-06-03_16-49-37-removebg-preview.png"
+    alt="Paul Kedrosky"
+    
+  />
+</picture>
+      </a>
+    </div>
+
+    <nav class="relative hidden md:flex justify-center" data-nav="header">
+      <ul class="flex gap-0.5">
+    <li class="nav-home flex items-center relative hover:bg-bgr-tone rounded-btn" 
+      data-label="Home" data-slug="home" data-length="4">
+      <a class="w-full flex px-4 py-2 rounded-btn" href="https://paulkedrosky.com/"
+        >
+        <span>Home</span>
+      </a>
+    </li>
+    <li class="nav-pricing flex items-center relative hover:bg-bgr-tone rounded-btn" 
+      data-label="Pricing" data-slug="pricing" data-length="7">
+      <a class="w-full flex px-4 py-2 rounded-btn" href="https://paulkedrosky.com/membership/"
+        >
+        <span>Pricing</span>
+      </a>
+    </li>
+    <li class="nav-tools flex items-center relative hover:bg-bgr-tone rounded-btn" 
+      data-label="Tools" data-slug="tools" data-length="5">
+      <a class="w-full flex px-4 py-2 rounded-btn" href="https://paulkedrosky.com/tools/"
+        >
+        <span>Tools</span>
+      </a>
+    </li>
+    <li class="nav-services flex items-center relative hover:bg-bgr-tone rounded-btn" 
+      data-label="Services" data-slug="services" data-length="8">
+      <a class="w-full flex px-4 py-2 rounded-btn" href="https://paulkedrosky.com/consulting-speaking/"
+        >
+        <span>Services</span>
+      </a>
+    </li>
+    <li class="nav-about flex items-center relative hover:bg-bgr-tone rounded-btn" 
+      data-label="About" data-slug="about" data-length="5">
+      <a class="w-full flex px-4 py-2 rounded-btn" href="https://paulkedrosky.com/about/"
+        >
+        <span>About</span>
+      </a>
+    </li>
+    <li class="nav-contact-me flex items-center relative hover:bg-bgr-tone rounded-btn is-subitem" 
+      data-label="-Contact me" data-slug="contact-me" data-length="11">
+      <a class="w-full flex px-4 py-2 rounded-btn" href="https://paulkedrosky.com/contact/"
+        >
+        <span>-Contact me</span>
+      </a>
+    </li>
+    <li class="nav-publications flex items-center relative hover:bg-bgr-tone rounded-btn is-subitem" 
+      data-label="-Publications" data-slug="publications" data-length="13">
+      <a class="w-full flex px-4 py-2 rounded-btn" href="https://paulkedrosky.com/publications/"
+        >
+        <span>-Publications</span>
+      </a>
+    </li>
+</ul>
+    </nav>
+
+    <div class="flex gap-1 md:gap-2 items-center" data-header-actions>
+
+      <button class="flex items-center justify-center rounded-full size-8 md:size-9 hover:bg-bgr-tone cursor-pointer" data-ghost-search title="Search" aria-label="Search">
+        <i class="icon [&_svg]:h-[inherit] [&_svg]:w-[inherit] [&_svg]:[stroke-width:inherit] icon-search w-5 h-5 stroke-2 fill-bgr-tone [&amp;&gt;svg]:fill-inherit stroke-2" role="presentation">
+  <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-tabler icon-tabler-search" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <circle cx="10" cy="10" r="7" />
+  <line x1="21" y1="21" x2="15" y2="15" />
+</svg>
+
+
+
+</i>      </button>
+
+
+      <button class="flex flex-col items-center gap-1 size-8 p-1 md:p-2 md:size-9 justify-center rounded-full group md:hidden transition-transform hover:bg-bgr-tone" 
+        data-menu-toggle aria-label="Menu toggle" aria-expanded="false" aria-haspopup="true" aria-controls="menu"
+        @click="menuOpen = !menuOpen" :aria-expanded="menuOpen.toString()"
+      >
+        <span class="relative pointer-events-none h-0.5 rounded-xs bg-typ-tone w-4 transition-transform"
+              :class="menuOpen ? 'rotate-45 translate-y-[3px]' : ''"></span>
+        <span class="relative pointer-events-none h-0.5 rounded-xs bg-typ-tone w-4 transition-transform"
+              :class="menuOpen ? '-rotate-45 -translate-y-[3px]' : ''"></span>
+      </button>
+
+            <a href="/membership/" data-header-subscribe
+              class="hidden sm:flex items-center gap-1 bg-brand font-medium text-brand-contrast px-4 py-1.5 rounded-btn md:px-5 md:py-2 transition hover:ring-[3px] hover:ring-brand/20">
+              <span>Subscribe</span>
+            </a>
+    </div>
+
+  </div>
+</header>
+
+    <div class="sticky shadow-xl z-100 top-[64px] md:top-[84px] w-full text-sm bg-bgr text-typ-tone py-4 border-t border-brd hidden md:hidden!" 
+  :class="menuOpen ? 'block!' : 'hidden'" data-menu id="menu"
+> 
+  <div class="px-5 sm:px-6 flex flex-col gap-3 items-start">
+    <nav class="font-medium" data-nav="mobile">
+      <ul class="flex flex-col gap-1">
+    <li class="nav-home flex flex-wrap relative" 
+      data-label="Home" data-slug="home" data-length="4">
+      <a class="flex py-0.5 rounded-theme hover:text-brand" href="https://paulkedrosky.com/"
+        >
+        <span>Home</span>
+      </a>
+    </li>
+    <li class="nav-pricing flex flex-wrap relative" 
+      data-label="Pricing" data-slug="pricing" data-length="7">
+      <a class="flex py-0.5 rounded-theme hover:text-brand" href="https://paulkedrosky.com/membership/"
+        >
+        <span>Pricing</span>
+      </a>
+    </li>
+    <li class="nav-tools flex flex-wrap relative" 
+      data-label="Tools" data-slug="tools" data-length="5">
+      <a class="flex py-0.5 rounded-theme hover:text-brand" href="https://paulkedrosky.com/tools/"
+        >
+        <span>Tools</span>
+      </a>
+    </li>
+    <li class="nav-services flex flex-wrap relative" 
+      data-label="Services" data-slug="services" data-length="8">
+      <a class="flex py-0.5 rounded-theme hover:text-brand" href="https://paulkedrosky.com/consulting-speaking/"
+        >
+        <span>Services</span>
+      </a>
+    </li>
+    <li class="nav-about flex flex-wrap relative" 
+      data-label="About" data-slug="about" data-length="5">
+      <a class="flex py-0.5 rounded-theme hover:text-brand" href="https://paulkedrosky.com/about/"
+        >
+        <span>About</span>
+      </a>
+    </li>
+    <li class="nav-contact-me flex flex-wrap relative is-subitem" 
+      data-label="-Contact me" data-slug="contact-me" data-length="11">
+      <a class="flex py-0.5 rounded-theme hover:text-brand" href="https://paulkedrosky.com/contact/"
+        >
+        <span>-Contact me</span>
+      </a>
+    </li>
+    <li class="nav-publications flex flex-wrap relative is-subitem" 
+      data-label="-Publications" data-slug="publications" data-length="13">
+      <a class="flex py-0.5 rounded-theme hover:text-brand" href="https://paulkedrosky.com/publications/"
+        >
+        <span>-Publications</span>
+      </a>
+    </li>
+</ul>
+    </nav>
+
+          <a href="/membership/"
+            class="flex sm:hidden items-center gap-1 bg-brand font-medium text-brand-contrast px-4 py-1.5 rounded-btn md:px-5 md:py-2 transition hover:ring-[3px] hover:ring-brand/20">
+            <span>Subscribe</span>
+          </a>
+  </div>
+</div>
+    
+    <main class="main" id="main" data-class="font-mono font-serif font-sans">
+      
+    <section class="px-5 sm:px-6" data-post-hero="">
+  <div class="max-w-container mx-auto pb-12 pt-8 flex items-center flex-col gap-6">
+
+    <div class="text-typ-tone w-full flex-1 flex flex-col gap-4 mx-auto max-w-content" data-post-hero-content>
+        <div class="leading-none text-sm md:text-base gap-2 flex items-center flex-wrap font-medium mt-1.5" data-post-hero-info>      
+          <time class="" datetime="2026-11-20">Nov 20, 2026</time>  
+          
+            <span class="before:content-['·'] before:mr-1" data-post-hero-reading-time>
+              4 min read
+            </span>
+
+        </div>
+
+        <h1 class="text-typ font-semibold tracking-tight text-2xl md:text-3xl md:font-medium lg:text-4xl">
+          Weekly ETF Bubble Zoo — Venezuela bet with no Venezuelan assets, Space data centers with no orbital revenue
+        </h1>
+
+
+        <ul class="text-sm md:text-base flex gap-3 font-medium" data-post-hero-authors>
+            <li>
+              <a href="/author/paul/" class="flex gap-1.5 items-center hover:text-brand">
+                  <picture  >
+  <source 
+    srcset="https://www.gravatar.com/avatar/4f2f3a7892d866ddfe86cd5f7970f61c?s&#x3D;250&amp;r&#x3D;x&amp;d&#x3D;mp 30w, https://www.gravatar.com/avatar/4f2f3a7892d866ddfe86cd5f7970f61c?s&#x3D;250&amp;r&#x3D;x&amp;d&#x3D;mp 100w"
+    sizes="32px"
+    type="image/webp"
+  >
+  <img class="size-8 object-cover rounded-full will-change-[filter] transition-[filter] blur-sm"
+    onload="this.classList.remove('blur-sm')"
+    loading="lazy"
+    srcset="https://www.gravatar.com/avatar/4f2f3a7892d866ddfe86cd5f7970f61c?s&#x3D;250&amp;r&#x3D;x&amp;d&#x3D;mp 30w, https://www.gravatar.com/avatar/4f2f3a7892d866ddfe86cd5f7970f61c?s&#x3D;250&amp;r&#x3D;x&amp;d&#x3D;mp 100w"
+    sizes="32px"
+    src="https://www.gravatar.com/avatar/4f2f3a7892d866ddfe86cd5f7970f61c?s&#x3D;250&amp;r&#x3D;x&amp;d&#x3D;mp"
+    alt=""
+    
+  />
+</picture>
+                <span>Paul Kedrosky</span>
+              </a>
+            </li>
+        </ul>
+    </div>
+
+
+  </div>
+</section>
+
+    <article class="ghost-content prose md:prose-lg prose-theme" data-preview>
+      
+<aside class="gh-post-upgrade-cta">
+    <div class="gh-post-upgrade-cta-content" style="background-color: #1f6edb">
+                <h2>This post is for paying subscribers only</h2>
+            <a class="gh-btn" data-portal="signup" href="#/portal/signup" style="color:#1f6edb">Subscribe now</a>
+            <p><small>Already have an account? <a data-portal="signin" href="#/portal/signin">Sign in</a></small></p>
+    </div>
+</aside>
+
+    </article>
+
+      <section class="px-5 sm:px-6 mb-4" data-share>
+    <div class="py-8 text-typ text-sm font-medium max-w-content mx-auto flex gap-3 md:gap-4 justify-center flex-wrap items-center border-t border-brd" 
+     >
+      <span class="text-base flex-1 basis-full sm:basis-auto text-center sm:text-left">Share</span>
+
+      <a class="border border-brd bg-bgr leading-tight py-1.5 px-2.5 flex-1 flex gap-1.5 items-center justify-center rounded-btn hover:bg-bgr-tone" target="_blank"
+          href="https://twitter.com/share?text=Weekly%20ETF%20Bubble%20Zoo%20%E2%80%94%20Venezuela%20bet%20with%20no%20Venezuelan%20assets%2C%20Space%20data%20centers%20with%20no%20orbital%20revenue&amp;url=https://paulkedrosky.com/weekly-etf-bubble-zoo-venezuela-bet-with-no-venezuelan-assets-space-data-centers-with-no-orbital-revenue/"
+          title="Share on X" aria-label="Share">
+        <i class="icon [&_svg]:h-[inherit] [&_svg]:w-[inherit] [&_svg]:[stroke-width:inherit] icon-brand-x size-4 stroke-2" role="presentation">
+  <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-tabler icon-tabler-brand-x" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"></path>
+  <path d="M4 4l11.733 16h4.267l-11.733 -16z"></path>
+  <path d="M4 20l6.768 -6.768m2.46 -2.46l6.772 -6.772"></path>
+</svg>
+</i>        <span class="leading-none">Share</span>
+      </a>
+      <a class="border border-brd bg-bgr leading-tight py-1.5 px-2.5 flex-1 flex gap-1.5 items-center justify-center rounded-btn hover:bg-bgr-tone" target="_blank"
+          href="https://bsky.app/intent/compose?text=Weekly%20ETF%20Bubble%20Zoo%20%E2%80%94%20Venezuela%20bet%20with%20no%20Venezuelan%20assets%2C%20Space%20data%20centers%20with%20no%20orbital%20revenue%20https://paulkedrosky.com/weekly-etf-bubble-zoo-venezuela-bet-with-no-venezuelan-assets-space-data-centers-with-no-orbital-revenue/"
+          title="Share on Bluesky" aria-label="Share">
+        <i class="icon [&_svg]:h-[inherit] [&_svg]:w-[inherit] [&_svg]:[stroke-width:inherit] icon-brand-bluesky size-4 stroke-2" role="presentation">
+  <svg  xmlns="http://www.w3.org/2000/svg"  width="24"  height="24"  viewBox="0 0 24 24"  fill="none"  stroke="currentColor"  stroke-width="2"  stroke-linecap="round"  stroke-linejoin="round"  class="icon icon-tabler icons-tabler-outline icon-tabler-brand-bluesky">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M6.335 5.144c-1.654 -1.199 -4.335 -2.127 -4.335 .826c0 .59 .35 4.953 .556 5.661c.713 2.463 3.13 2.75 5.444 2.369c-4.045 .665 -4.889 3.208 -2.667 5.41c1.03 1.018 1.913 1.59 2.667 1.59c2 0 3.134 -2.769 3.5 -3.5c.333 -.667 .5 -1.167 .5 -1.5c0 .333 .167 .833 .5 1.5c.366 .731 1.5 3.5 3.5 3.5c.754 0 1.637 -.571 2.667 -1.59c2.222 -2.203 1.378 -4.746 -2.667 -5.41c2.314 .38 4.73 .094 5.444 -2.369c.206 -.708 .556 -5.072 .556 -5.661c0 -2.953 -2.68 -2.025 -4.335 -.826c-2.293 1.662 -4.76 5.048 -5.665 6.856c-.905 -1.808 -3.372 -5.194 -5.665 -6.856z" />
+</svg>
+</i>        <span class="leading-none">Share</span>
+      </a>
+      <a class="border border-brd bg-bgr leading-tight py-1.5 px-2.5 flex-1 flex gap-1.5 items-center justify-center rounded-btn hover:bg-bgr-tone" target="_blank"
+          href="https://www.facebook.com/sharer.php?u=https://paulkedrosky.com/weekly-etf-bubble-zoo-venezuela-bet-with-no-venezuelan-assets-space-data-centers-with-no-orbital-revenue/"
+          title="Share on Facebook" aria-label="Share">
+        <i class="icon [&_svg]:h-[inherit] [&_svg]:w-[inherit] [&_svg]:[stroke-width:inherit] icon-brand-facebook size-4 stroke-2" role="presentation">
+  <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-tabler icon-tabler-brand-facebook" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M7 10v4h3v7h4v-7h3l1 -4h-4v-2a1 1 0 0 1 1 -1h3v-4h-3a5 5 0 0 0 -5 5v2h-3" />
+</svg>
+
+
+
+</i>        <span class="leading-none">Share</span>
+      </a>
+      <a class="border border-brd bg-bgr leading-tight py-1.5 px-2.5 flex-1 flex gap-1.5 items-center justify-center rounded-btn hover:bg-bgr-tone" target="_blank"
+          href="https://www.linkedin.com/shareArticle?mini=true&url=https://paulkedrosky.com/weekly-etf-bubble-zoo-venezuela-bet-with-no-venezuelan-assets-space-data-centers-with-no-orbital-revenue/&title=Weekly%20ETF%20Bubble%20Zoo%20%E2%80%94%20Venezuela%20bet%20with%20no%20Venezuelan%20assets%2C%20Space%20data%20centers%20with%20no%20orbital%20revenue&summary=Weekly%20ETF%20Bubble%20Zoo%20%E2%80%94%20Venezuela%20bet%20with%20no%20Venezuelan%20assets%2C%20Space%20data%20centers%20with%20no%20orbital%20revenue"
+          title="Share on Linkedin" aria-label="Share">
+        <i class="icon [&_svg]:h-[inherit] [&_svg]:w-[inherit] [&_svg]:[stroke-width:inherit] icon-brand-linkedin size-4 stroke-2" role="presentation">
+  <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-tabler icon-tabler-brand-linkedin" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z"></path>
+  <rect x="2" y="9" width="4" height="12"></rect>
+  <circle cx="4" cy="4" r="2"></circle>
+</svg>
+</i>        <span class="leading-none">Share</span>
+      </a>
+      <a class="border border-brd bg-bgr leading-tight py-1.5 px-2.5 flex-1 flex gap-1.5 items-center justify-center rounded-btn hover:bg-bgr-tone" data-share-mail href="/cdn-cgi/l/email-protection#a897dbddcac2cdcbdc95ffcdcdc3c4d18d9a98edfcee8d9a98eaddcacac4cd8d9a98f2c7c78d9a988ded9a8d90988d919c8d9a98fecdc6cdd2ddcdc4c98d9a98cacddc8d9a98dfc1dcc08d9a98c6c78d9a98fecdc6cdd2ddcdc4c9c68d9a98c9dbdbcddcdb8d9aeb8d9a98fbd8c9cbcd8d9a98ccc9dcc98d9a98cbcdc6dccddadb8d9a98dfc1dcc08d9a98c6c78d9a98c7dacac1dcc9c48d9a98dacddecdc6ddcd8ecac7ccd195c0dcdcd8db928787d8c9ddc4c3cdccdac7dbc3d186cbc7c587dfcdcdc3c4d185cddcce85caddcacac4cd85d2c7c785decdc6cdd2ddcdc4c985cacddc85dfc1dcc085c6c785decdc6cdd2ddcdc4c9c685c9dbdbcddcdb85dbd8c9cbcd85ccc9dcc985cbcdc6dccddadb85dfc1dcc085c6c785c7dacac1dcc9c485dacddecdc6ddcd878ec6cadbd893ffcdcdc3c4d18d9a98edfcee8d9a98eaddcacac4cd8d9a98f2c7c78d9a988ded9a8d90988d919c8d9a98fecdc6cdd2ddcdc4c98d9a98cacddc8d9a98dfc1dcc08d9a98c6c78d9a98fecdc6cdd2ddcdc4c9c68d9a98c9dbdbcddcdb8d9aeb8d9a98fbd8c9cbcd8d9a98ccc9dcc98d9a98cbcdc6dccddadb8d9a98dfc1dcc08d9a98c6c78d9a98c7dacac1dcc9c48d9a98dacddecdc6ddcd" title="Share by email" aria-label="Email">
+        <i class="icon [&_svg]:h-[inherit] [&_svg]:w-[inherit] [&_svg]:[stroke-width:inherit] icon-mail size-4 stroke-2" role="presentation">
+  <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-tabler icon-tabler-mail" width="24" height="24" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <rect x="3" y="5" width="18" height="14" rx="2" />
+  <polyline points="3 7 12 13 21 7" />
+</svg>
+</i>        <span class="leading-none">Email</span>
+      </a>
+      <button class="border border-brd bg-bgr leading-tight py-1.5 px-2.5 flex-1 flex gap-1.5 items-center justify-center rounded-btn hover:bg-bgr-tone" data-share-copy data-url="https://paulkedrosky.com/weekly-etf-bubble-zoo-venezuela-bet-with-no-venezuelan-assets-space-data-centers-with-no-orbital-revenue/"
+          title="Copy URL" data-label="Copy" data-success="Copied!" aria-label="Copy" data-class="text-success border-success!"
+          @click="copyURL(event.currentTarget, event.currentTarget.getAttribute('data-url'))">
+        <i class="icon [&_svg]:h-[inherit] [&_svg]:w-[inherit] [&_svg]:[stroke-width:inherit] icon-link size-4 stroke-2" role="presentation">
+  <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-tabler icon-tabler-link" width="24" height="24" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"></path>
+  <path d="M9 15l6 -6"></path>
+  <path d="M11 6l.463 -.536a5 5 0 0 1 7.071 7.072l-.534 .464"></path>
+  <path d="M13 18l-.397 .534a5.068 5.068 0 0 1 -7.127 0a4.972 4.972 0 0 1 0 -7.071l.524 -.463"></path>
+</svg>
+</i>        <span class="leading-none">Copy</span>
+      </button>
+    </div>
+  </section>
+
+
+  <section class="px-5 sm:px-6 mb-12" data-prev-next>
+  <div class="max-w-container mx-auto">
+    <h2 class="uppercase font-semibold text-sm mb-2 sr-only">Read next</h2>
+    <div class="grid md:grid-cols-2 gap-4 sm:gap-6 md:gap-8">
+        <a class="group flex gap-3 bg-bgr-tone rounded-theme p-5 sm:p-6" href="/daily-brief-november-20-2026/">
+          <div class="rounded-full flex items-center justify-center size-7 bg-bgr border border-brd group-hover:bg-bgr-tone"><i class="icon [&_svg]:h-[inherit] [&_svg]:w-[inherit] [&_svg]:[stroke-width:inherit] icon-chevron-left size-4 stroke-2" role="presentation">
+  <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-tabler icon-tabler-chevron-left" width="24" height="24" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M15 6l-6 6l6 6" /></svg>
+</i></div>
+          <h3 class="flex-1 font-semibold leading-tight text-sm sm:text-base sm:font-medium sm:leading-tight">Daily Brief — November 20, 2026</h3>
+        </a>
+
+        <a class="group flex gap-3 md:gap-4 bg-bgr-tone rounded-theme p-5 sm:p-6" href="/new-premium-service-say-hi-to-hire-intelligence/">
+          <h3 class="text-right flex-1 font-semibold leading-tight text-sm sm:text-base sm:font-medium sm:leading-tight">New premium service: Say HI to Hire Intelligence</h3>
+          <div class="rounded-full flex items-center justify-center size-7 bg-bgr border border-brd group-hover:bg-bgr-tone"><i class="icon [&_svg]:h-[inherit] [&_svg]:w-[inherit] [&_svg]:[stroke-width:inherit] icon-chevron-right size-4 stroke-2" role="presentation">
+  <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-tabler icon-tabler-chevron-right" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M9 6l6 6l-6 6" /></svg>
+</i></div>
+        </a>
+    </div>
+  </div>
+</section>
+  
+    </main>
+
+    <footer class="px-5 sm:px-6 bg-bgr-tone mt-16 sm:bg-bgr " data-footer>
+  <div class="max-w-container mx-auto">
+    <div class="relative overflow-hidden flex flex-col items-center gap-6 bg-bgr-tone rounded-theme py-12 sm:px-8" data-footer-top>
+      <div class="flex flex-col items-center text-center gap-3 max-w-md" data-footer-brand>
+        <a href="https://paulkedrosky.com" data-brand>
+            <picture  data-logo='default'>
+  <source 
+    srcset="/content/images/size/w100/format/webp/2023/06/2023-06-03_16-49-37-removebg-preview.png 100w, /content/images/size/w320/format/webp/2023/06/2023-06-03_16-49-37-removebg-preview.png 320w, /content/images/size/w640/format/webp/2023/06/2023-06-03_16-49-37-removebg-preview.png 600w"
+    sizes="(max-width: 800px) 200px, 320px"
+    type="image/webp"
+  >
+  <img class="h-(--logo-h-mobile) w-(--logo-w-mobile) md:h-(--logo-h-desktop) md:w-(--logo-w-desktop) will-change-[filter] transition-[filter] blur-sm"
+    onload="this.classList.remove('blur-sm')"
+    loading="lazy"
+    srcset="/content/images/size/w100/format/webp/2023/06/2023-06-03_16-49-37-removebg-preview.png 100w, /content/images/size/w320/format/webp/2023/06/2023-06-03_16-49-37-removebg-preview.png 320w, /content/images/size/w640/format/webp/2023/06/2023-06-03_16-49-37-removebg-preview.png 640w"
+    sizes="(max-width: 800px) 200px, 320px"
+    src="/content/images/size/w30/2023/06/2023-06-03_16-49-37-removebg-preview.png"
+    alt="Paul Kedrosky"
+    
+  />
+</picture>
+        </a>
+
+        <p id="footer-label" class="text-typ-tone mb-2">Applied risk, ideas, and complexity</p>
+
+            <form class="group relative flex flex-col items-start w-full max-w-sm" data-members-form="subscribe" data-style="" >
+    
+    
+    <fieldset class="w-full bg-bgr border border-brd flex flex-wrap rounded-btn bg-bgr p-[5px] focus-within:border-brand focus-within:ring-4 focus-within:ring-brand/20 text-sm" data-form-subscribe>
+      <legend class="sr-only">Subscribe form</legend>
+      
+      
+      <input data-members-email class="text-sm bg-bgr text-typ flex-2 py-2 rounded-btn border-none focus:ring-0"
+        type="email" autocomplete="email" placeholder="Your email address" 
+        aria-label="Your email address" required  aria-required="true"/> 
+
+      <button class="flex-1 px-4 py-2 bg-brand text-brand-contrast font-medium rounded-btn md:px-6 hover:ring-[3px] hover:ring-brand/20 cursor-pointer" type="submit" >
+        <span class="hidden group-[.loading]:flex items-center justify-center"><i class="icon [&_svg]:h-[inherit] [&_svg]:w-[inherit] [&_svg]:[stroke-width:inherit] icon-loader size-5 [&amp;_svg]:animate-spin stroke-2 stroke-2" role="presentation">
+  <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-tabler icon-tabler-loader-2" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M12 3a9 9 0 1 0 9 9" /></svg>
+</i></span>
+        <span class="group-[.loading]:hidden">Subscribe</span>
+      </button>
+    </fieldset>
+
+
+    <div data-notification class="absolute z-1000 opacity-0 invisible group-[.success]:opacity-100 group-[.success]:visible group-[.success]:translate-y-0 group-[.error]:opacity-100 group-[.error]:visible group-[.error]:translate-y-0 left-0 -bottom-16 text-sm text-left font-medium leading-none flex items-center w-full max-w-md rounded-[6px] gap-2 bg-white text-black p-2 transition-all -translate-y-4 shadow-notification">
+      <div class="hidden group-[.success]:flex items-center gap-2 flex-1">
+        <i class="icon [&_svg]:h-[inherit] [&_svg]:w-[inherit] [&_svg]:[stroke-width:inherit] icon-success size-6 text-success ml-1 stroke-2" role="presentation">
+  <svg  xmlns="http://www.w3.org/2000/svg"  width="24"  height="24"  viewBox="0 0 24 24"  fill="currentColor"  class="icon icon-tabler icons-tabler-filled icon-tabler-circle-check"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M17 3.34a10 10 0 1 1 -14.995 8.984l-.005 -.324l.005 -.324a10 10 0 0 1 14.995 -8.336zm-1.293 5.953a1 1 0 0 0 -1.32 -.083l-.094 .083l-3.293 3.292l-1.293 -1.292l-.094 -.083a1 1 0 0 0 -1.403 1.403l.083 .094l2 2l.094 .083a1 1 0 0 0 1.226 0l.094 -.083l4 -4l.083 -.094a1 1 0 0 0 -.083 -1.32z" /></svg>
+</i>        <p>Great! Check your inbox and click the link.</p>
+      </div>
+      <div class="hidden group-[.error]:flex items-center gap-2 flex-1">
+        <i class="icon [&_svg]:h-[inherit] [&_svg]:w-[inherit] [&_svg]:[stroke-width:inherit] icon-error size-6 text-error ml-1 stroke-2" role="presentation">
+  <svg  xmlns="http://www.w3.org/2000/svg"  width="24"  height="24"  viewBox="0 0 24 24"  fill="currentColor"  class="icon icon-tabler icons-tabler-filled icon-tabler-exclamation-circle"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M17 3.34a10 10 0 1 1 -15 8.66l.005 -.324a10 10 0 0 1 14.995 -8.336m-5 11.66a1 1 0 0 0 -1 1v.01a1 1 0 0 0 2 0v-.01a1 1 0 0 0 -1 -1m0 -7a1 1 0 0 0 -1 1v4a1 1 0 0 0 2 0v-4a1 1 0 0 0 -1 -1" /></svg>
+</i>        <p>Sorry, something went wrong. Please try again.</p>
+      </div>
+      <button type="button" class="flex items-center justify-center size-8 opacity-25 hover:opacity-50 cursor-pointer"
+        @click="$el.parentNode.classList.add('opacity-0', 'invisible', '-translate-y-4');$el.parentNode.parentNode.classList.remove('success', 'error')">
+        <i class="icon [&_svg]:h-[inherit] [&_svg]:w-[inherit] [&_svg]:[stroke-width:inherit] icon-ghost-close size-4 stroke-2" role="presentation">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" class="gh-portal-closeicon" alt="Close" data-testid="close-popup"><defs><style>.a{fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.2px !important;}</style></defs><path class="a" d="M.75 23.249l22.5-22.5M23.25 23.249L.75.749"></path></svg>
+</i>      </button>
+    </div>
+    
+  </form>
+      </div>
+
+      <hr class="border-none h-[1px] w-full max-w-xs my-2 bg-linear-to-r from-transparent via-brd to-transparent"/>
+
+        <nav class="" data-footer-nav="secondary">
+          <ul class="relative flex flex-wrap items-center justify-center gap-3 text-typ text-sm z-10">
+    <li class="nav-sign-up flex flex-row relative" 
+      data-label="Sign up" data-slug="sign-up" data-length="7">
+      <a class="flex hover:text-typ-tone" href="https://paulkedrosky.com/signup/"
+        >
+        <span>Sign up</span>
+      </a>
+    </li>
+    <li class="nav-account flex flex-row relative" 
+      data-label="Account" data-slug="account" data-length="7">
+      <a class="flex hover:text-typ-tone" href="https://paulkedrosky.com/account/"
+        >
+        <span>Account</span>
+      </a>
+    </li>
+    <li class="nav-contact-us flex flex-row relative" 
+      data-label="Contact us" data-slug="contact-us" data-length="10">
+      <a class="flex hover:text-typ-tone" href="https://paulkedrosky.com/contact/"
+        >
+        <span>Contact us</span>
+      </a>
+    </li>
+    <li class="nav-privacy-policy flex flex-row relative" 
+      data-label="Privacy policy" data-slug="privacy-policy" data-length="14">
+      <a class="flex hover:text-typ-tone" href="https://paulkedrosky.com/privacy/"
+        >
+        <span>Privacy policy</span>
+      </a>
+    </li>
+    <li class="nav-terms-of-service flex flex-row relative" 
+      data-label="Terms of Service" data-slug="terms-of-service" data-length="16">
+      <a class="flex hover:text-typ-tone" href="https://paulkedrosky.com/terms-of-service/"
+        >
+        <span>Terms of Service</span>
+      </a>
+    </li>
+    <li class="nav-disclosures flex flex-row relative" 
+      data-label="Disclosures" data-slug="disclosures" data-length="11">
+      <a class="flex hover:text-typ-tone" href="https://paulkedrosky.com/disclosures/"
+        >
+        <span>Disclosures</span>
+      </a>
+    </li>
+</ul>
+        </nav>
+
+      
+<nav class="relative flex flex-wrap items-center gap-3 text-typ-tone text-sm z-10" data-socials="footer" x-data="socials">
+
+
+    <a href="https://x.com/pkedrosky" class="hover:text-typ" aria-label="Twitter"><i class="icon [&_svg]:h-[inherit] [&_svg]:w-[inherit] [&_svg]:[stroke-width:inherit] icon-brand-x size-4 stroke-2 stroke-2" role="presentation">
+  <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-tabler icon-tabler-brand-x" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"></path>
+  <path d="M4 4l11.733 16h4.267l-11.733 -16z"></path>
+  <path d="M4 20l6.768 -6.768m2.46 -2.46l6.772 -6.772"></path>
+</svg>
+</i><span class="hidden">Twitter</span></a>
+
+  <a :href="bluesky" :class="bluesky && 'block!'" class="hidden hover:text-typ" aria-label="Bluesky"><i class="icon [&_svg]:h-[inherit] [&_svg]:w-[inherit] [&_svg]:[stroke-width:inherit] icon-brand-bluesky size-4 stroke-2 stroke-2" role="presentation">
+  <svg  xmlns="http://www.w3.org/2000/svg"  width="24"  height="24"  viewBox="0 0 24 24"  fill="none"  stroke="currentColor"  stroke-width="2"  stroke-linecap="round"  stroke-linejoin="round"  class="icon icon-tabler icons-tabler-outline icon-tabler-brand-bluesky">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M6.335 5.144c-1.654 -1.199 -4.335 -2.127 -4.335 .826c0 .59 .35 4.953 .556 5.661c.713 2.463 3.13 2.75 5.444 2.369c-4.045 .665 -4.889 3.208 -2.667 5.41c1.03 1.018 1.913 1.59 2.667 1.59c2 0 3.134 -2.769 3.5 -3.5c.333 -.667 .5 -1.167 .5 -1.5c0 .333 .167 .833 .5 1.5c.366 .731 1.5 3.5 3.5 3.5c.754 0 1.637 -.571 2.667 -1.59c2.222 -2.203 1.378 -4.746 -2.667 -5.41c2.314 .38 4.73 .094 5.444 -2.369c.206 -.708 .556 -5.072 .556 -5.661c0 -2.953 -2.68 -2.025 -4.335 -.826c-2.293 1.662 -4.76 5.048 -5.665 6.856c-.905 -1.808 -3.372 -5.194 -5.665 -6.856z" />
+</svg>
+</i><span class="hidden">Bluesky</span></a>
+
+  <a :href="discord" :class="discord && 'block!'" class="hidden hover:text-typ" aria-label="Discord"><i class="icon [&_svg]:h-[inherit] [&_svg]:w-[inherit] [&_svg]:[stroke-width:inherit] icon-brand-discord size-4 stroke-2 stroke-2" role="presentation">
+  <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-tabler icons-tabler-outline icon-tabler-brand-discord">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+  <path d="M8 12a1 1 0 1 0 2 0a1 1 0 0 0 -2 0" />
+  <path d="M14 12a1 1 0 1 0 2 0a1 1 0 0 0 -2 0" />
+  <path d="M15.5 17c0 1 1.5 3 2 3c1.5 0 2.833 -1.667 3.5 -3c.667 -1.667 .5 -5.833 -1.5 -11.5c-1.457 -1.015 -3 -1.34 -4.5 -1.5l-.972 1.923a11.913 11.913 0 0 0 -4.053 0l-.975 -1.923c-1.5 .16 -3.043 .485 -4.5 1.5c-2 5.667 -2.167 9.833 -1.5 11.5c.667 1.333 2 3 3.5 3c.5 0 2 -2 2 -3" />
+  <path d="M7 16.5c3.5 1 6.5 1 10 0" />
+</svg>
+</i><span class="hidden">Discord</span></a>
+
+  <a :href="github" :class="github && 'block!'" class="hidden hover:text-typ" aria-label="Github"><i class="icon [&_svg]:h-[inherit] [&_svg]:w-[inherit] [&_svg]:[stroke-width:inherit] icon-brand-github size-4 stroke-2 stroke-2" role="presentation">
+  <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-tabler icon-tabler-brand-github" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <desc>Download more icon variants from https://tabler-icons.io/i/brand-github</desc>
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M9 19c-4.3 1.4 -4.3 -2.5 -6 -3m12 5v-3.5c0 -1 .1 -1.4 -.5 -2c2.8 -.3 5.5 -1.4 5.5 -6a4.6 4.6 0 0 0 -1.3 -3.2a4.2 4.2 0 0 0 -.1 -3.2s-1.1 -.3 -3.5 1.3a12.3 12.3 0 0 0 -6.2 0c-2.4 -1.6 -3.5 -1.3 -3.5 -1.3a4.2 4.2 0 0 0 -.1 3.2a4.6 4.6 0 0 0 -1.3 3.2c0 4.6 2.7 5.7 5.5 6c-.6 .6 -.6 1.2 -.5 2v3.5" />
+</svg>
+
+
+
+</i><span class="hidden">Github</span></a>
+
+  <a :href="instagram" :class="instagram && 'block!'" class="hidden hover:text-typ" aria-label="Instagram"><i class="icon [&_svg]:h-[inherit] [&_svg]:w-[inherit] [&_svg]:[stroke-width:inherit] icon-brand-instagram size-4 stroke-2 stroke-2" role="presentation">
+  <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-tabler icon-tabler-brand-instagram" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <desc>Download more icon variants from https://tabler-icons.io/i/brand-instagram</desc>
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <rect x="4" y="4" width="16" height="16" rx="4" />
+  <circle cx="12" cy="12" r="3" />
+  <line x1="16.5" y1="7.5" x2="16.5" y2="7.501" />
+</svg>
+
+
+
+</i><span class="hidden">Instagram</span></a>
+
+  <a :href="linkedin" :class="linkedin && 'block!'" class="hidden hover:text-typ" aria-label="Linkedin"><i class="icon [&_svg]:h-[inherit] [&_svg]:w-[inherit] [&_svg]:[stroke-width:inherit] icon-brand-linkedin size-4 stroke-2 stroke-2" role="presentation">
+  <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-tabler icon-tabler-brand-linkedin" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z"></path>
+  <rect x="2" y="9" width="4" height="12"></rect>
+  <circle cx="4" cy="4" r="2"></circle>
+</svg>
+</i><span class="hidden">Linkedin</span></a>
+
+  <a :href="mastodon" :class="mastodon && 'block!'" class="hidden hover:text-typ" aria-label="Mastodon"><i class="icon [&_svg]:h-[inherit] [&_svg]:w-[inherit] [&_svg]:[stroke-width:inherit] icon-brand-mastodon size-4 stroke-2 stroke-2" role="presentation">
+  <svg  xmlns="http://www.w3.org/2000/svg"  width="24"  height="24"  viewBox="0 0 24 24"  fill="none"  stroke="currentColor"  stroke-width="2"  stroke-linecap="round"  stroke-linejoin="round"  class="icon icon-tabler icons-tabler-outline icon-tabler-brand-mastodon"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M18.648 15.254c-1.816 1.763 -6.648 1.626 -6.648 1.626a18.262 18.262 0 0 1 -3.288 -.256c1.127 1.985 4.12 2.81 8.982 2.475c-1.945 2.013 -13.598 5.257 -13.668 -7.636l-.026 -1.154c0 -3.036 .023 -4.115 1.352 -5.633c1.671 -1.91 6.648 -1.666 6.648 -1.666s4.977 -.243 6.648 1.667c1.329 1.518 1.352 2.597 1.352 5.633s-.456 4.074 -1.352 4.944z" /><path d="M12 11.204v-2.926c0 -1.258 -.895 -2.278 -2 -2.278s-2 1.02 -2 2.278v4.722m4 -4.722c0 -1.258 .895 -2.278 2 -2.278s2 1.02 2 2.278v4.722" /></svg>
+</i><span class="hidden">Mastodon</span></a>
+
+  <a :href="pinterest" :class="pinterest && 'block!'" class="hidden hover:text-typ" aria-label="Pinterest"><i class="icon [&_svg]:h-[inherit] [&_svg]:w-[inherit] [&_svg]:[stroke-width:inherit] icon-brand-pinterest size-4 stroke-2 stroke-2" role="presentation">
+  <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-tabler icon-tabler-brand-pinterest" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <line x1="8" y1="20" x2="12" y2="11" />
+  <path d="M10.7 14c.437 1.263 1.43 2 2.55 2c2.071 0 3.75 -1.554 3.75 -4a5 5 0 1 0 -9.7 1.7" />
+  <circle cx="12" cy="12" r="9" />
+</svg>
+
+
+
+</i><span class="hidden">Pinterest</span></a>
+
+  <a :href="reddit" :class="reddit && 'block!'" class="hidden hover:text-typ" aria-label="Reddit"><i class="icon [&_svg]:h-[inherit] [&_svg]:w-[inherit] [&_svg]:[stroke-width:inherit] icon-brand-reddit size-4 stroke-2 stroke-2" role="presentation">
+  <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-tabler icon-tabler-brand-reddit" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M12 8c2.648 0 5.028 .826 6.675 2.14a2.5 2.5 0 0 1 2.326 4.36c0 3.59 -4.03 6.5 -9 6.5c-4.875 0 -8.845 -2.8 -9 -6.294l-1 -.206a2.5 2.5 0 0 1 2.326 -4.36c1.646 -1.313 4.026 -2.14 6.674 -2.14z" />
+  <path d="M12 8l1 -5l6 1" />
+  <circle cx="19" cy="4" r="1" />
+  <circle cx="9" cy="13" r=".5" fill="currentColor" />
+  <circle cx="15" cy="13" r=".5" fill="currentColor" />
+  <path d="M10 17c.667 .333 1.333 .5 2 .5s1.333 -.167 2 -.5" />
+</svg>
+
+
+
+</i><span class="hidden">Reddit</span></a>
+
+  <a :href="telegram" :class="telegram && 'block!'" class="hidden hover:text-typ" aria-label="Telegram"><i class="icon [&_svg]:h-[inherit] [&_svg]:w-[inherit] [&_svg]:[stroke-width:inherit] icon-brand-telegram size-4 stroke-2 stroke-2" role="presentation">
+  <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-tabler icon-tabler-brand-telegram" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <desc>Download more icon variants from https://tabler-icons.io/i/brand-telegram</desc>
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M15 10l-4 4l6 6l4 -16l-18 7l4 2l2 6l3 -4" />
+</svg>
+
+
+
+</i><span class="hidden">Telegram</span></a>
+
+  <a :href="threads" :class="threads && 'block!'" class="hidden hover:text-typ" aria-label="Threads"><i class="icon [&_svg]:h-[inherit] [&_svg]:w-[inherit] [&_svg]:[stroke-width:inherit] icon-brand-threads size-4 stroke-2 stroke-2" role="presentation">
+  <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-tabler icons-tabler-outline icon-tabler-brand-threads">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+  <path d="M19 7.5c-1.333 -3 -3.667 -4.5 -7 -4.5c-5 0 -8 2.5 -8 9s3.5 9 8 9s7 -3 7 -5s-1 -5 -7 -5c-2.5 0 -3 1.25 -3 2.5c0 1.5 1 2.5 2.5 2.5c2.5 0 3.5 -1.5 3.5 -5s-2 -4 -3 -4s-1.833 .333 -2.5 1" />
+</svg>
+</i><span class="hidden">Threads</span></a>
+
+  <a :href="tiktok" :class="tiktok && 'block!'" class="hidden hover:text-typ" aria-label="Tiktok"><i class="icon [&_svg]:h-[inherit] [&_svg]:w-[inherit] [&_svg]:[stroke-width:inherit] icon-brand-tiktok size-4 stroke-2 stroke-2" role="presentation">
+  <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-tabler icon-tabler-brand-tiktok" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <desc>Download more icon variants from https://tabler-icons.io/i/brand-tiktok</desc>
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M9 12a4 4 0 1 0 4 4v-12a5 5 0 0 0 5 5" />
+</svg>
+
+
+
+</i><span class="hidden">Tiktok</span></a>
+
+  <a :href="whatsapp" :class="whatsapp && 'block!'" class="hidden hover:text-typ" aria-label="Whatsapp"><i class="icon [&_svg]:h-[inherit] [&_svg]:w-[inherit] [&_svg]:[stroke-width:inherit] icon-brand-whatsapp size-4 stroke-2 stroke-2" role="presentation">
+  <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-tabler icon-tabler-brand-whatsapp" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <desc>Download more icon variants from https://tabler-icons.io/i/brand-whatsapp</desc>
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M3 21l1.65 -3.8a9 9 0 1 1 3.4 2.9l-5.05 .9" />
+  <path d="M9 10a0.5 .5 0 0 0 1 0v-1a0.5 .5 0 0 0 -1 0v1a5 5 0 0 0 5 5h1a0.5 .5 0 0 0 0 -1h-1a0.5 .5 0 0 0 0 1" />
+</svg>
+
+
+
+</i><span class="hidden">Whatsapp</span></a>
+
+  <a :href="youtube" :class="youtube && 'block!'" class="hidden hover:text-typ" aria-label="Youtube"><i class="icon [&_svg]:h-[inherit] [&_svg]:w-[inherit] [&_svg]:[stroke-width:inherit] icon-brand-youtube size-4 stroke-2 stroke-2" role="presentation">
+  <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-tabler icon-tabler-brand-youtube" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <desc>Download more icon variants from https://tabler-icons.io/i/brand-youtube</desc>
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <rect x="3" y="5" width="18" height="14" rx="4" />
+  <path d="M10 9l5 3l-5 3z" />
+</svg>
+
+
+
+</i><span class="hidden">Youtube</span></a>
+
+  <a :href="rss" :class="rss && 'block!'" class="hidden hover:text-typ" aria-label="RSS"><i class="icon [&_svg]:h-[inherit] [&_svg]:w-[inherit] [&_svg]:[stroke-width:inherit] icon-rss size-4 stroke-2 stroke-2" role="presentation">
+  <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-tabler icon-tabler-rss" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <circle cx="5" cy="19" r="1" />
+  <path d="M4 4a16 16 0 0 1 16 16" />
+  <path d="M4 11a9 9 0 0 1 9 9" />
+</svg>
+
+
+
+</i><span class="hidden">RSS</span></a>
+
+</nav>
+
+
+      <span data-footer-bg class="absolute -bottom-[0.14em] -left-[0.075em] text-center hidden font-semibold sm:block text-[clamp(5rem,4rem+5vw,8rem)] leading-none bg-linear-to-t from-brd to-bgr-tone text-transparent bg-clip-text z-0 opacity-75 whitespace-nowrap">Paul Kedrosky</span>
+    </div>
+
+    <div class="py-4 md:py-6 flex flex-wrap justify-center items-center text-center gap-2 relative border-t border-brd sm:border-none" data-footer-bottom>
+      <div class="text-sm text-typ-tone">
+        <span data-footer-date>&copy;2026&nbsp;<a class="hover:text-typ" href="https://paulkedrosky.com">Paul Kedrosky</a>.</span>
+        <span data-footer-ghost>Published with&nbsp;<a class="hover:text-typ" href="https://ghost.org">Ghost</a></span>
+        <span data-footer-theme>&&nbsp;<a class="hover:text-typ" href="https://brightthemes.com/themes/brief">Brief</a>.</span>
+      </div>
+
+        <button class="flex gap-0.5 p-0.5 border border-brd text-typ-tone rounded-btn hover:bg-bgr-tone" aria-label="Toggle color scheme"
+  data-color-scheme-toggle @click="toggleColorScheme(event)">
+  <span data-theme="light" class="px-1.5 py-[3px] opacity-50 rounded-btn">
+    <i class="icon [&_svg]:h-[inherit] [&_svg]:w-[inherit] [&_svg]:[stroke-width:inherit] icon-sun size-4 stroke-2" role="presentation">
+  <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-tabler icon-tabler-sun-filled" width="24" height="24" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M12 19a1 1 0 0 1 .993 .883l.007 .117v1a1 1 0 0 1 -1.993 .117l-.007 -.117v-1a1 1 0 0 1 1 -1z" stroke-width="0" fill="currentColor" />
+  <path d="M18.313 16.91l.094 .083l.7 .7a1 1 0 0 1 -1.32 1.497l-.094 -.083l-.7 -.7a1 1 0 0 1 1.218 -1.567l.102 .07z" stroke-width="0" fill="currentColor" />
+  <path d="M7.007 16.993a1 1 0 0 1 .083 1.32l-.083 .094l-.7 .7a1 1 0 0 1 -1.497 -1.32l.083 -.094l.7 -.7a1 1 0 0 1 1.414 0z" stroke-width="0" fill="currentColor" />
+  <path d="M4 11a1 1 0 0 1 .117 1.993l-.117 .007h-1a1 1 0 0 1 -.117 -1.993l.117 -.007h1z" stroke-width="0" fill="currentColor" />
+  <path d="M21 11a1 1 0 0 1 .117 1.993l-.117 .007h-1a1 1 0 0 1 -.117 -1.993l.117 -.007h1z" stroke-width="0" fill="currentColor" />
+  <path d="M6.213 4.81l.094 .083l.7 .7a1 1 0 0 1 -1.32 1.497l-.094 -.083l-.7 -.7a1 1 0 0 1 1.217 -1.567l.102 .07z" stroke-width="0" fill="currentColor" />
+  <path d="M19.107 4.893a1 1 0 0 1 .083 1.32l-.083 .094l-.7 .7a1 1 0 0 1 -1.497 -1.32l.083 -.094l.7 -.7a1 1 0 0 1 1.414 0z" stroke-width="0" fill="currentColor" />
+  <path d="M12 2a1 1 0 0 1 .993 .883l.007 .117v1a1 1 0 0 1 -1.993 .117l-.007 -.117v-1a1 1 0 0 1 1 -1z" stroke-width="0" fill="currentColor" />
+  <path d="M12 7a5 5 0 1 1 -4.995 5.217l-.005 -.217l.005 -.217a5 5 0 0 1 4.995 -4.783z" stroke-width="0" fill="currentColor" />
+</svg>
+</i>  </span>
+  <span data-theme="dark" class="px-1.5 py-[3px] opacity-50 rounded-btn">
+    <i class="icon [&_svg]:h-[inherit] [&_svg]:w-[inherit] [&_svg]:[stroke-width:inherit] icon-moon size-4 stroke-2" role="presentation">
+  <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-tabler icon-tabler-moon-filled" width="24" height="24" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M12 1.992a10 10 0 1 0 9.236 13.838c.341 -.82 -.476 -1.644 -1.298 -1.31a6.5 6.5 0 0 1 -6.864 -10.787l.077 -.08c.551 -.63 .113 -1.653 -.758 -1.653h-.266l-.068 -.006l-.06 -.002z" stroke-width="0" fill="currentColor" />
+</svg>
+</i>  </span>
+</button>    </div>
+  </div>
+</footer>
+
+      <template data-toggle-template x-init="renderSubmenus()">
+    <button class="ml-1" data-class="rotate-180" title="Menu toggle" aria-label="Menu toggle"
+      aria-controls="" aria-expanded="false" @click="toggleSubmenu(event)"
+    >
+      <i class="icon [&_svg]:h-[inherit] [&_svg]:w-[inherit] [&_svg]:[stroke-width:inherit] icon-chevron-down size-4 stroke-2 stroke-2" role="presentation">
+  <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-tabler icon-tabler-chevron-down" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
+   <path stroke="none" d="M0 0h24v24H0z" fill="none"></path>
+   <polyline points="6 9 12 15 18 9"></polyline>
+</svg>
+</i>    </button>
+  </template>
+  <script data-cfasync="false" src="/cdn-cgi/scripts/5c5dd728/cloudflare-static/email-decode.min.js"></script><script>
+    function renderSubmenus() {
+      const navItems = document.querySelectorAll('[data-nav] li')
+      const subItems = document.querySelectorAll('.is-subitem')
+      const mobileClass = "hidden flex flex-col basis-full items-start"
+      const desktopClass = "z-50 min-w-[calc(100%+24px)] absolute top-0 flex flex-col gap-0.5 shadow-2xl rounded-theme bg-bgr py-2 px-1.5 -ml-2 mt-11 opacity-0 invisible translate-y-1 transition-all"
+
+      // Remove '-' signs
+      subItems.forEach(item => {
+        const itemName = item.querySelector('a span')
+        itemName.innerText = itemName.innerText.slice(1)
+      });
+
+      // Add subitems in place
+      let subMenu, hasItems
+      navItems.forEach((item, index) => {
+        if (item.classList.contains('is-subitem') && !navItems[index - 1].classList.contains('is-subitem')) {
+          navItems[index - 1].classList.add('is-mainitem'); 
+          navItems[index - 1].setAttribute('x-on:click.outside', 'closeSubmenus(event)')
+        }
+        subMenu = item.classList.contains('is-subitem') ? subMenu : document.createElement('ul');
+        if (item.classList.contains('is-subitem')) { 
+          subMenu.appendChild(item)
+          subMenu.setAttribute('data-submenu', '')
+          subMenu.getAttribute('id') === null ? subMenu.setAttribute('id', navItems[index - 1].getAttribute('data-slug')) : ''
+          const menuType = subMenu.closest('nav').getAttribute('data-nav')
+          subMenu.classList = menuType === 'header' ? desktopClass : mobileClass
+        } else { 
+          item.appendChild(subMenu)
+        }
+      });
+
+      const dropdownMenus = document.querySelectorAll('[data-nav] .is-mainitem')
+      const toggle = document.querySelector('[data-toggle-template]');
+
+      dropdownMenus.forEach(menu => { 
+        const toggleBtn = toggle.content.firstElementChild.cloneNode(true);
+        toggleBtn.setAttribute('aria-controls', menu.getAttribute('data-slug'))
+        menu.insertBefore(toggleBtn, menu.children[1]);
+      });
+    }
+  </script>
+
+  <script>
+    window.socials = {
+      bluesky: '',
+      discord: '',
+      github: '',
+      instagram: '',
+      linkedin: '',
+      mastodon: '',
+      pinterest: '',
+      reddit: '',
+      telegram: '',
+      threads: '',
+      tiktok: '',
+      whatsapp: '',
+      youtube: '',
+      rss: '/rss'
+    }
+
+    document.addEventListener('alpine:init', () => {
+      Alpine.data('socials', () => (window.socials))
+    })
+  </script>
+
+
+    <script src="https://paulkedrosky.com/content/files/ghost-feed.05b5dffc1cbc.js"></script>
+  <script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a619172d3c975a75',t:'MTc5NTg2NTk1MA=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a619172d3c975a75',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"ad44f6a388194c4882850ed8f727f502","r":1,"spa":2}' crossorigin="anonymous"></script>
+</body>
+</html>
