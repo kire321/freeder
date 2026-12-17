@@ -1,7 +1,10 @@
 ext {
     minSdkVersion = 29
-    compileSdkVersion = 37
-    targetSdkVersion = 37
+    // 2026-12-17: API 37 is not in the stable SDK channel (sdkmanager tops
+    // out at android-36), so CI builds target 36 — the newest installable on
+    // stock runners. Bump back to 37 once Google publishes it to stable.
+    compileSdkVersion = 36
+    targetSdkVersion = 36
     androidxActivityVersion = '1.13.0'
     androidxAppCompatVersion = '1.8.0'
     androidxCoordinatorLayoutVersion = '1.3.0'
