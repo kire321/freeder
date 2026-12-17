@@ -33,12 +33,17 @@ jobs:
           java-version: '21'
 
       - name: Install SDK components
-        # ubuntu-latest ships a full Android SDK; just add what freeder needs.
-        # sdkmanager is not on PATH — call it from cmdline-tools.
+        # ubuntu-latest ships a full Android SDK; sdkmanager is not on PATH.
+        # API 37 is NOT published to the stable channel (androidx.core 1.19.1
+        # requires it), so the platform is vendored in ci-deps/ and installed
+        # by unzip; licenses are pre-accepted from ci-deps/licenses/.
         run: |
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           yes | "$SDKMANAGER" --licenses > /dev/null
-          "$SDKMANAGER" "platforms;android-36" "build-tools;36.1.0"
+          "$SDKMANAGER" "build-tools;36.1.0"
+          unzip -q ci-deps/platform-37_r02.zip -d "$ANDROID_HOME/platforms/"
+          mkdir -p "$ANDROID_HOME/licenses"
+          cp ci-deps/licenses/* "$ANDROID_HOME/licenses/"
 
       - uses: actions/setup-node@v4
         with:
