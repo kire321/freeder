@@ -95,7 +95,8 @@
             var attempted = m[0], confirmed = m[1];
             if (attempted && !confirmed) {
               // Rollback: the last update boot never reached the app's init.
-              return FS.readFile({ path: 'ota/current/version.txt', directory: DATA }).then(function (v) {
+              // Filesystem v9: string reads are base64 by default — version.txt is UTF8 text.
+              return FS.readFile({ path: 'ota/current/version.txt', directory: DATA, encoding: 'utf8' }).then(function (v) {
                 var version = String(v.data).trim();
                 if (version) {
                   var rejected = JSON.parse(localStorage.getItem('ota-rejected') || '[]');
@@ -114,7 +115,7 @@
             }
             // Arm the attempt marker BEFORE handing off to the update; consume
             // any leftover confirmed marker from the previous successful boot.
-            return FS.writeFile({ path: 'ota/attempted.json', data: String(Date.now()), directory: DATA, recursive: true }).then(function () {
+            return FS.writeFile({ path: 'ota/attempted.json', data: String(Date.now()), directory: DATA, recursive: true, encoding: 'utf8' }).then(function () {
               return confirmed ? rm('ota/confirmed.json') : null;
             }).then(function () {
               boot('/_ota/index.html');
