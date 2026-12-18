@@ -32,13 +32,26 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - uses: android-actions/setup-android@v3
       - name: Install SDK components
-        run: sdkmanager "platforms;android-37" "build-tools;36.1.0"
+        # ubuntu-latest ships a full Android SDK; sdkmanager is not on PATH.
+        # API 37 is NOT published to the stable channel (androidx.core 1.19.1
+        # requires it), so the platform is vendored in ci-deps/ and installed
+        # by unzip; licenses are pre-accepted from ci-deps/licenses/.
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses > /dev/null
+          "$SDKMANAGER" "build-tools;36.1.0"
+          # API 37 is not in the stable channel but recent runner images ship
+          # it preinstalled; unzip the vendored copy only when missing.
+          if [ ! -d "$ANDROID_HOME/platforms/android-37.2" ]; then
+            unzip -q ci-deps/platform-37_r02.zip -d "$ANDROID_HOME/platforms/"
+          fi
+          mkdir -p "$ANDROID_HOME/licenses"
+          cp ci-deps/licenses/* "$ANDROID_HOME/licenses/"
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
           cache: npm
 
       - name: Install dependencies
