@@ -20,6 +20,12 @@ export default defineConfig({
     __OTA_VERSION__: JSON.stringify(OTA_VERSION),
   },
   build: {
+    // FLAT output, no assets/ subdir: GitHub release assets cannot contain
+    // '/' in their names (the API silently rewrites `assets/app-X.js` to
+    // `assets.app-X.js`, 404ing every OTA download — burned 2026-12-17).
+    // The OTA client downloads by manifest path == asset name == disk path,
+    // so the whole bundle must live in one flat directory.
+    assetsDir: '',
     rollupOptions: {
       input: {
         // index.html is the tiny OTA bootloader (native) / redirect (PWA);

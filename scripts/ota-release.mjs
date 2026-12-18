@@ -62,8 +62,10 @@ execFileSync('npm', ['run', 'build'], { cwd: ROOT, stdio: 'inherit' });
 // --- 3. collect + hash files ---
 // The update bundle is the full app EXCEPT the bootloader (index.html) and
 // sw.js (native WebView registers no service worker). app.html becomes the
-// bundle's index.html.
-const SKIP = new Set(['index.html', 'sw.js']);
+// bundle's index.html. The PWA manifest.json is ALSO skipped: the signed OTA
+// manifest occupies the 'manifest.json' asset name, and GitHub release asset
+// names cannot contain '/' — so every bundle path must be FLAT (no subdirs).
+const SKIP = new Set(['index.html', 'sw.js', 'manifest.json']);
 const files = [];
 const walk = (dir, prefix) => {
   for (const name of fs.readdirSync(dir)) {
@@ -83,6 +85,7 @@ for (const f of files) {
   const sha256 = crypto.createHash('sha256').update(buf).digest('hex');
   let bundlePath = f.rel;
   if (f.rel === 'app.html') bundlePath = 'index.html';
+  if (bundlePath.includes('/')) throw new Error(`bundle path must be flat (GitHub asset names reject '/'): ${bundlePath}`);
   entries.push({ path: bundlePath, sha256 });
   contents.set(bundlePath, buf);
 }
@@ -107,10 +110,16 @@ function derToRawEcdsa(sig) {
   if (sig[off++] !== 0x02) throw new Error('bad DER: s');
   const lenS = sig[off++];
   const s = sig.subarray(off, off + lenS);
-  if (r.length > 32 || s.length > 32) throw new Error('bad DER: P-256 ints too long');
+  // DER integers are signed: a leading 0x00 pad appears when the high bit of
+  // the first byte is set. Strip it (possibly more than one, defensively)
+  // before the 32-byte P-256 check — unpadded the int can never exceed 32.
+  const strip = (b) => { let i = 0; while (i < b.length - 1 && b[i] === 0) i++; return b.subarray(i); };
+  const rRaw = strip(r);
+  const sRaw = strip(s);
+  if (rRaw.length > 32 || sRaw.length > 32) throw new Error('bad DER: P-256 ints too long');
   const raw = Buffer.alloc(64);
-  r.copy(raw, 32 - r.length);
-  s.copy(raw, 64 - s.length);
+  rRaw.copy(raw, 32 - rRaw.length);
+  sRaw.copy(raw, 64 - sRaw.length);
   return raw;
 }
 const payload = JSON.stringify({ version, files: entries });
@@ -154,13 +163,18 @@ const gh = async (url, opts = {}) => {
   return resp.status === 204 ? null : resp.json();
 };
 
-// delete existing release + tag (asset names collide otherwise)
+// Delete the existing RELEASE only — never the git tag ref. Recreating the
+// ref (delete + re-create within seconds) corrupted GitHub's tag→release
+// resolution: the API showed the release and assets, but /releases/tags/ota
+// and every /releases/download/ota/<file> URL 404'd for 10+ minutes after
+// the 2026-12-17 .8 publish. Assets are scoped per release, so reusing the
+// same asset names on a new release object is fine; keeping the ref stable
+// avoids the race entirely.
 const existing = await gh(`https://api.github.com/repos/${REPO}/releases/tags/${TAG}`).catch(() => null);
 if (existing) {
   console.log(`deleting previous release ${existing.id}`);
   await gh(`https://api.github.com/repos/${REPO}/releases/${existing.id}`, { method: 'DELETE' });
 }
-await gh(`https://api.github.com/repos/${REPO}/git/refs/tags/${TAG}`, { method: 'DELETE' }).catch(() => {});
 
 const release = await gh(`https://api.github.com/repos/${REPO}/releases`, {
   method: 'POST',

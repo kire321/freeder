@@ -399,7 +399,7 @@ function ActionMenu({ actionMenu, articles, handler }: any) {
     }
   };
   return (
-    <div className="overlay" data-testid="action-menu-overlay"
+    <div className="fr-overlay" data-testid="action-menu-overlay"
       onClickCapture={swallowTail}
       onClick={() => { if (Date.now() - openedAt.current > 600) handler('onCloseActionMenu'); }}>
       <div className="action-sheet" onClickCapture={swallowTail} onClick={(e) => e.stopPropagation()}>
@@ -580,7 +580,7 @@ function SkipPhraseModal({ modal, handler }: any) {
     }
   };
   return (
-    <div className="overlay skip-modal-overlay" data-testid="skip-phrase-overlay"
+    <div className="fr-overlay skip-modal-overlay" data-testid="skip-phrase-overlay"
       onClickCapture={swallowTail}
       onClick={() => { if (Date.now() - openedAt.current > 600) handler('onCloseSkipPhraseModal'); }}>
       <div className="skip-modal" onClickCapture={swallowTail} onClick={(e) => e.stopPropagation()}>
@@ -643,7 +643,7 @@ function SettingsDrawer({ props, handler, version, imageStats }: any) {
   };
 
   return (
-    <div className="overlay" data-testid="settings-overlay" onClick={() => handler('onCloseSettings')}>
+    <div className="fr-overlay" data-testid="settings-overlay" onClick={() => handler('onCloseSettings')}>
       <aside className="settings-drawer" data-testid="settings-drawer"
         onClick={(e) => e.stopPropagation()}>
         <div className="drawer-scroll">
@@ -905,7 +905,7 @@ export function View(props: any) {
         <SettingsDrawer props={props} handler={handler} version={props.version} imageStats={props.imageStats} />
       )}
       {props.toast && (
-        <div className="toast" data-testid="toast" onClick={() => handler('onClearToast')}>
+        <div className="fr-toast" data-testid="toast" onClick={() => handler('onClearToast')}>
           {props.toast}
         </div>
       )}

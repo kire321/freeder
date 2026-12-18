@@ -29,19 +29,46 @@ async function sha256hex(input: string): Promise<string> {
 }
 
 // Read a JSON file; missing file (first launch / nothing saved yet) = null.
-// A CORRUPT file is also null, and the persistence seam's self-wipe guard in
-// Store.tsx treats a failed load as "never persist this session" — same
-// contract as a failed IndexedDB open in the browser build.
+//
+// Anything else — corrupt JSON (interrupted write), a legacy file where a
+// directory belongs, or a missing-file error whose text this plugin version
+// phrases differently — is QUARANTINED (renamed aside, data recoverable from
+// app-private storage) and treated as absent for this boot. 2026-12-17:
+// previously ANY such error rethrew, and Store.tsx's loadPersisted catch
+// then disabled persistence for the whole session — the user saw the
+// "Couldn't read saved data" banner on EVERY boot and every change (feeds,
+// proxy URL) was silently discarded. Quarantine keeps persistence alive.
+//
+// Safety: we only continue when the quarantine RENAME succeeded — a failed
+// rename means the fault may be a transient I/O error, in which case we
+// rethrow after all (Store disables persistence rather than risk a
+// save-over-real-data wipe).
+async function quarantineAndContinue(path: string, cause: any): Promise<null> {
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+  await Filesystem.rename({ from: path, to: `${path}.corrupt-${stamp}`, directory: Directory.Data });
+  console.warn(`[native-files] quarantined unreadable state file ${path}:`, cause?.message || cause);
+  return null;
+}
+
 async function readJsonFile(path: string): Promise<any | null> {
+  let text: string;
   try {
     // Filesystem v9: string reads are base64 by default — always UTF8 for JSON text.
     const res = await Filesystem.readFile({ path, directory: Directory.Data, encoding: Encoding.UTF8 });
-    return JSON.parse(typeof res.data === 'string' ? res.data : await res.data.text());
-  } catch (e: any) {
-    if (e && (e.message === 'File does not exist' || /does not exist/i.test(e.message || ''))) {
-      return null;
-    }
-    throw e;
+    text = typeof res.data === 'string' ? res.data : await res.data.text();
+  } catch (readErr: any) {
+    if (readErr && /does not exist/i.test(readErr.message || '')) return null;
+    // Missing under an unexpected error text vs. exists-but-unreadable:
+    // only the latter is safe to quarantine.
+    const exists = await Filesystem.stat({ path, directory: Directory.Data }).then(() => true).catch(() => false);
+    if (!exists) return null;
+    return quarantineAndContinue(path, readErr);
+  }
+  try {
+    return JSON.parse(text);
+  } catch (parseErr) {
+    // The file read fine but isn't JSON — definitely corrupt, never transient.
+    return quarantineAndContinue(path, parseErr);
   }
 }
 
@@ -57,6 +84,16 @@ export async function readRaw(): Promise<PersistedState> {
         return res.files.map((f: any) => (typeof f === 'string' ? { name: f } : f));
       } catch (e: any) {
         if (e && /does not exist/i.test(e.message || '')) return [];
+        // Same quarantine philosophy as readJsonFile: a FILE squatting at the
+        // articles path (legacy layout) is renamed aside and we continue with
+        // no articles; anything unproven is rethrown (persistence disabled)
+        // rather than risk a wipe.
+        const st: any = await Filesystem.stat({ path: ARTICLES_DIR, directory: Directory.Data }).catch(() => null);
+        if (st && st.type === 'file') {
+          await quarantineAndContinue(ARTICLES_DIR, e);
+          return [];
+        }
+        if (!st) return [];
         throw e;
       }
     })(),

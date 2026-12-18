@@ -39,10 +39,16 @@ interface Backend {
 //  3. Orphan self-heal (2026-12-09): articles whose feed was deleted must NOT
 //     resurrect — drop them at load.
 export function healLoadedState(raw: PersistedState): PersistedState {
+  // Defensive (2026-12-17): drop null/non-object records BEFORE the maps
+  // below — normalizeLoadedState reads properties off each entry, and one
+  // null in a legacy feeds.json would throw the whole load into Store's
+  // persistDisabled path (banner + nothing ever saves).
+  const cleanArticles = (raw.articles || []).filter((a) => a && typeof a === 'object');
+  const cleanFeeds = (raw.feeds || []).filter((f) => f && typeof f === 'object');
   const seenArt = new Set<string>();
-  const articlesDeduped = raw.articles.filter((a) => (seenArt.has(a.id) ? false : (seenArt.add(a.id), true)));
+  const articlesDeduped = cleanArticles.filter((a) => (seenArt.has(a.id) ? false : (seenArt.add(a.id), true)));
   const seenFeed = new Set<string>();
-  const feedsDeduped = raw.feeds.filter((f) => (seenFeed.has(f.id) ? false : (seenFeed.add(f.id), true)));
+  const feedsDeduped = cleanFeeds.filter((f) => (seenFeed.has(f.id) ? false : (seenFeed.add(f.id), true)));
   const migrated = normalizeLoadedState(feedsDeduped, articlesDeduped);
   const feedIds = new Set(migrated.feeds.map((f: any) => f.id));
   const articlesOrphanFiltered = migrated.articles.filter((a: any) => feedIds.has(a.feedId));
