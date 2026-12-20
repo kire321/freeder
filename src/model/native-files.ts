@@ -117,51 +117,110 @@ let lastFeedsJson = new Map<string, string>();
 let lastArticlesJson = new Map<string, string>();
 let lastMetaJson = '';
 
-export async function savePersisted(state: PersistedState): Promise<void> {
-  // Filesystem v9 mkdir THROWS if the directory already exists (even with
-  // recursive:true — ionfilesystemlib refuses to overwrite). Without the
-  // catch, the second and every later save dies here and nothing persists.
-  await Filesystem.mkdir({ path: ARTICLES_DIR, directory: Directory.Data, recursive: true }).catch(() => {});
+const msg = (e: any) => String(e?.message || e);
 
-  // Delete sweep FIRST, mirroring idb.ts's key-only getAllKeys pass: article
-  // files on disk that are absent from the current state must actually leave
-  // app-private storage (feed deletion must be permanent).
+// Verify the articles directory exists and can be listed. mkdir in v9 throws
+// when the dir already exists (even recursive:true) and older code swallowed
+// every mkdir error — then a failing readdir aborted the whole save before
+// feeds/meta were ever written. Now: create best-effort, then VERIFY by
+// listing (with a short retry for directory-creation races), and never make
+// feeds/meta durability depend on this listing.
+async function ensureArticlesDir(): Promise<string[] | null> {
+  await Filesystem.mkdir({ path: ARTICLES_DIR, directory: Directory.Data, recursive: true }).catch(() => {});
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const files: any[] = (await Filesystem.readdir({ path: ARTICLES_DIR, directory: Directory.Data })).files as any[];
+      return files.map((f) => String(typeof f === 'string' ? f : f.name));
+    } catch (e) {
+      if (attempt < 2) await new Promise((r) => setTimeout(r, 80));
+      else return null; // caller skips the sweep, never the essential writes
+    }
+  }
+  return null;
+}
+
+export async function savePersisted(state: PersistedState): Promise<void> {
+  const failures: string[] = [];
+
+  // 1. ESSENTIAL SMALL STATE FIRST (proxy/settings in meta, feed list).
+  // Never gated on article-dir operations. Last-known caches update ONLY
+  // after a confirmed successful write — the old code marked metaJson written
+  // BEFORE the write resolved, so a single transient failure suppressed every
+  // future meta save for the rest of the session.
+  const metaJson = JSON.stringify(state.meta);
+  const metaChanged = metaJson !== lastMetaJson;
+  const essential: Array<Promise<void>> = [];
+  essential.push(
+    Promise.resolve(Filesystem.writeFile({ path: FEEDS_PATH, data: JSON.stringify(state.feeds), directory: Directory.Data, encoding: Encoding.UTF8 }))
+      .then(() => undefined)
+      .catch((e) => { failures.push(`feeds: ${msg(e)}`); }),
+  );
+  if (metaChanged) {
+    essential.push(
+      Promise.resolve(Filesystem.writeFile({ path: META_PATH, data: metaJson, directory: Directory.Data, encoding: Encoding.UTF8 }))
+        .then(() => { lastMetaJson = metaJson; })
+        .catch((e) => { failures.push(`meta: ${msg(e)}`); }),
+    );
+  }
+  await Promise.all(essential);
+
+  // 2. Verify the articles directory (also needed before article writes).
+  const listing = await ensureArticlesDir();
+
+  // 3. Per-article incremental writes — isolated so one bad record cannot
+  // starve the others. Cache marks update only on success.
   const idToHash = new Map<string, string>();
   for (const art of state.articles) idToHash.set(art.id, await sha256hex(art.id));
-
-  const writeQueue: Array<Promise<any>> = [];
+  const articleWrites: Array<Promise<void>> = [];
   for (const art of state.articles) {
     const json = JSON.stringify(art);
     if (lastArticlesJson.get(art.id) === json) continue;
-    writeQueue.push(
-      Filesystem.writeFile({ path: `${ARTICLES_DIR}/${idToHash.get(art.id)}.json`, data: json, directory: Directory.Data, encoding: Encoding.UTF8 })
-        .then(() => { lastArticlesJson.set(art.id, json); }),
+    const path = `${ARTICLES_DIR}/${idToHash.get(art.id)}.json`;
+    articleWrites.push(
+      Promise.resolve(Filesystem.writeFile({ path, data: json, directory: Directory.Data, encoding: Encoding.UTF8 }))
+        .then(() => { lastArticlesJson.set(art.id, json); })
+        .catch((e) => { failures.push(`article ${String(art.id).slice(0, 24)}: ${msg(e)}`); }),
     );
   }
+  await Promise.all(articleWrites);
 
-  const listing = await Filesystem.readdir({ path: ARTICLES_DIR, directory: Directory.Data });
-  const staleDeletes: Array<Promise<any>> = [];
-  const currentFiles = new Set<string>();
-  for (const art of state.articles) currentFiles.add(`${idToHash.get(art.id)}.json`);
-  for (const raw of listing.files) {
-    const f = typeof raw === 'string' ? { name: raw } : raw;
-    if (!f.name.endsWith('.json')) continue;
-    if (!currentFiles.has(f.name)) {
-      staleDeletes.push(Filesystem.deleteFile({ path: `${ARTICLES_DIR}/${f.name}`, directory: Directory.Data }));
+  // 4. Stale-file sweep: best effort. If listing failed (see step 2) we skip
+  // deletes for this save rather than failing it — orphan files are cheap,
+  // losing settings/feeds is not. Never sweep when `listing` is unknown.
+  if (listing !== null) {
+    const currentFiles = new Set<string>();
+    for (const art of state.articles) currentFiles.add(`${idToHash.get(art.id)}.json`);
+    const deletes: Array<Promise<void>> = [];
+    for (const name of listing) {
+      if (!name.endsWith('.json') || currentFiles.has(name)) continue;
+      deletes.push(Filesystem.deleteFile({ path: `${ARTICLES_DIR}/${name}`, directory: Directory.Data })
+        .catch((e) => { failures.push(`delete ${name}: ${msg(e)}`); }));
     }
+    await Promise.all(deletes);
   }
 
   for (const feed of state.feeds) lastFeedsJson.set(feed.id, JSON.stringify(feed));
 
-  const metaJson = JSON.stringify(state.meta);
-  const writes: Array<Promise<any>> = [
-    ...writeQueue,
-    ...staleDeletes,
-    Filesystem.writeFile({ path: FEEDS_PATH, data: JSON.stringify(state.feeds), directory: Directory.Data, encoding: Encoding.UTF8 }),
-  ];
-  if (metaJson !== lastMetaJson) {
-    writes.push(Filesystem.writeFile({ path: META_PATH, data: metaJson, directory: Directory.Data, encoding: Encoding.UTF8 }));
-    lastMetaJson = metaJson;
+  if (failures.length > 0) {
+    throw new Error(failures.slice(0, 5).join('; ') + (failures.length > 5 ? ` (+${failures.length - 5} more)` : ''));
   }
-  await Promise.all(writes);
+}
+
+// Live write/read round-trip probe for on-screen storage diagnostics.
+// Surfaces the EXACT plugin error message when file storage is failing.
+export async function probeStorage(): Promise<{ ok: boolean; detail: string }> {
+  const probePath = `${STATE_DIR}/.write-probe.json`;
+  try {
+    await Filesystem.mkdir({ path: STATE_DIR, directory: Directory.Data, recursive: true }).catch(() => {});
+    const payload = JSON.stringify({ t: Date.now(), v: 'ok' });
+    await Filesystem.writeFile({ path: probePath, data: payload, directory: Directory.Data, encoding: Encoding.UTF8 });
+    const res = await Filesystem.readFile({ path: probePath, directory: Directory.Data, encoding: Encoding.UTF8 });
+    const text = typeof res.data === 'string' ? res.data : await res.data.text();
+    await Filesystem.deleteFile({ path: probePath, directory: Directory.Data }).catch(() => {});
+    if (text !== payload) return { ok: false, detail: `read-back mismatch (${text.slice(0, 40)})` };
+    return { ok: true, detail: 'write + read verified' };
+  } catch (e) {
+    await Filesystem.deleteFile({ path: probePath, directory: Directory.Data }).catch(() => {});
+    return { ok: false, detail: msg(e) };
+  }
 }

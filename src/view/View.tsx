@@ -673,6 +673,32 @@ function SettingsDrawer({ props, handler, version, imageStats }: any) {
             </p>
           </section>
 
+          <section className="drawer-section" data-testid="storage-diagnostics">
+            <h3>Storage</h3>
+            {props.storageError ? (
+              <p className="drawer-warning" data-testid="storage-load-error">
+                Couldn't load saved data this session — saving is paused. Close and reopen freeder to retry.
+              </p>
+            ) : props.persistSaveError ? (
+              <p className="drawer-warning" data-testid="storage-save-error">
+                Last save failed: {props.persistSaveError}
+              </p>
+            ) : (
+              <p className="drawer-note" data-testid="storage-save-ok">
+                {props.lastSavedAt ? `Last saved ${timeAgo(props.lastSavedAt)}` : 'Changes save automatically'}
+              </p>
+            )}
+            {props.storageProbe && (
+              <p className="drawer-note" data-testid="storage-probe">
+                Storage check: {props.storageProbe.ok ? props.storageProbe.detail : `FAILED — ${props.storageProbe.detail}`}
+              </p>
+            )}
+            <button className="drawer-btn" data-testid="run-storage-probe"
+              onClick={() => handler('onRunStorageProbe')}>
+              <RefreshCw size={16} /> Re-check storage
+            </button>
+          </section>
+
           <section className="drawer-section">
             <h3>Add feed</h3>
             <div className="drawer-row">

@@ -6,7 +6,7 @@ import { Component } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { getProps, Handlers, makeInitialState } from '../controller/controller.js';
 import { View } from '../view/View';
-import { loadPersisted, savePersisted } from './persistence';
+import { loadPersisted, savePersisted, runStorageProbe } from './persistence';
 import { initStorage, getStorageStatus } from './storage';
 import { syncAll, computeKeepUrls, fetchTextViaProxyChain, isSyncing, processDownloadQueue } from './sync';
 import { cacheImagesViaSW, checkForSWUpdates, getUpdateToast, pruneImagesViaSW, waitForSWController } from './sw-client';
@@ -156,7 +156,9 @@ export class Store extends Component<{}, any> {
     this.removeOnlineListener = () => window.removeEventListener('online', onOnline);
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) this.maybeAutoSync();
+      else void this.flushPersist(); // app going to background — don't leave a dirty debounce behind
     });
+    window.addEventListener('pagehide', () => { void this.flushPersist(); });
 
     // Ask the browser not to evict our storage (see storage.ts). Runs in
     // parallel with the IDB load; status lands in state whenever it resolves.
@@ -212,6 +214,7 @@ export class Store extends Component<{}, any> {
           }
         });
       }
+      void this.runStorageProbeCheck();
       // Persistence may have been granted once real data exists — re-ask
       // and refresh the settings-drawer numbers.
       initStorage().then((s) => this.setState({ storageStatus: s }));
@@ -323,6 +326,7 @@ export class Store extends Component<{}, any> {
       if (navigator.onLine && !isSyncing()) processDownloadQueue(this);
       return;
     }
+    if (event === 'onRunStorageProbe') { void this.runStorageProbeCheck(); return; }
     const handler = (Handlers as any)[event];
     if (!handler) return;
     if (event === 'onOpenArticle') {
@@ -343,14 +347,58 @@ export class Store extends Component<{}, any> {
     this.apply(handler(this.state, this.env, ...args));
   };
 
+  // Persistence scheduling (2026-12-18 rewrite): the old 400ms debounce RESET
+  // on every apply — during a sync apply fires continuously, so an entire
+  // sync could run with ZERO saves until 400ms after the last update. Closing
+  // the app right after "sync finished" therefore lost everything. Now:
+  // max-wait of 2s while changes keep coming, serialized flushes (never two
+  // overlapping writes), a direct flush when the app is hidden/closed, and
+  // surfaced errors instead of console-only logging.
+  private persistDirty = false;
+  private persistInFlight = false;
+  private persistLastRun = 0;
+
   private schedulePersist() {
     if (this.persistDisabled) return;
-    if (this.persistTimer) clearTimeout(this.persistTimer);
-    this.persistTimer = setTimeout(() => {
-      const { feeds, articles, showRead, proxyUrl, lastSync, keepUrls, imageSizes, verifiedImages } = this.state;
-      savePersisted({ feeds, articles, meta: { showRead, proxyUrl, lastSync, keepUrls, imageSizes, verifiedImages } }).catch((e) =>
-        console.error('[Store] persist failed:', e));
-    }, 400);
+    this.persistDirty = true;
+    if (this.persistTimer) return; // a flush is already scheduled
+    const sinceLast = Date.now() - this.persistLastRun;
+    const delay = Math.max(0, Math.min(400, 2000 - sinceLast));
+    this.persistTimer = setTimeout(() => { this.persistTimer = null; void this.flushPersist(); }, delay);
+  }
+
+  private async flushPersist() {
+    if (this.persistDisabled || !this.persistDirty) return;
+    if (this.persistInFlight) { this.persistDirty = true; return; }
+    this.persistInFlight = true;
+    this.persistLastRun = Date.now();
+    try {
+      while (this.persistDirty) {
+        this.persistDirty = false;
+        const { feeds, articles, showRead, proxyUrl, lastSync, keepUrls, imageSizes, verifiedImages } = this.state;
+        try {
+          await savePersisted({ feeds, articles, meta: { showRead, proxyUrl, lastSync, keepUrls, imageSizes, verifiedImages } });
+          this.setState({ lastSavedAt: Date.now(), persistSaveError: null });
+        } catch (e: any) {
+          console.error('[Store] persist failed:', e);
+          const detail = String(e?.message || e);
+          this.setState({ persistSaveError: detail });
+          void this.runStorageProbeCheck();
+          break; // next apply/flush retries — never disable persistence on a save error
+        }
+      }
+    } finally {
+      this.persistInFlight = false;
+    }
+  }
+
+  private async runStorageProbeCheck() {
+    try {
+      const probe = await runStorageProbe();
+      if (probe) this.setState({ storageProbe: probe });
+    } catch (e: any) {
+      this.setState({ storageProbe: { backend: 'unknown', ok: false, detail: String(e?.message || e) } });
+    }
   }
 
   private scheduleToastClear() {
@@ -369,6 +417,9 @@ export class Store extends Component<{}, any> {
         imageStats={this.state.imageStats}
         storageStatus={this.state.storageStatus || getStorageStatus()}
         storageError={this.state.storageError || false}
+        persistSaveError={this.state.persistSaveError || null}
+        lastSavedAt={this.state.lastSavedAt || null}
+        storageProbe={this.state.storageProbe || null}
         isOnline={navigator.onLine}
         handler={this.getHandler}
       />

@@ -27,6 +27,7 @@ export type { PersistedState };
 interface Backend {
   readRaw(): Promise<PersistedState>;
   savePersisted(state: PersistedState): Promise<void>;
+  probeStorage?(): Promise<{ ok: boolean; detail: string }>;
 }
 
 // Load-time self-heals (previously inside idb.ts's loadPersisted — they ran
@@ -98,4 +99,18 @@ export async function savePersisted(state: PersistedState): Promise<void> {
     if (native) return native.savePersisted(state);
   }
   return idb.savePersisted(state);
+}
+
+// Live storage health check for on-screen diagnostics (Settings → Storage
+// diagnostics). Runs an actual write+read round-trip against the active
+// backend and returns the exact error text when it fails.
+export async function runStorageProbe(): Promise<{ backend: string; ok: boolean; detail: string } | null> {
+  if (useNative()) {
+    const native = await resolveNativeBackend();
+    if (native && native.probeStorage) {
+      const r = await native.probeStorage();
+      return { backend: 'native files (Directory.Data)', ...r };
+    }
+  }
+  return null; // browser/IDB backend has its own quota/error reporting
 }
