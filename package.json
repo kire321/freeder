@@ -13,6 +13,7 @@
     "android:build": "npm run build && cap sync android && cd android && ./gradlew assembleRelease"
   },
   "dependencies": {
+    "@capacitor/app": "^9.0.3",
     "@capacitor/core": "^9.1.1",
     "@capacitor/filesystem": "^9.0.0",
     "@capacitor/network": "^9.0.2",

@@ -152,6 +152,29 @@ export class Store extends Component<{}, any> {
     };
     window.addEventListener('hashchange', applyRoute);
 
+    // Native hardware back button (bug fix 2026-12-22): Capacitor ONLY
+    // forwards the hardware back key to the web layer via @capacitor/app —
+    // without a registered listener, BridgeActivity.onBackPressed() has no
+    // handler and finishes the activity, so reading an article and pressing
+    // back closed freeder instead of returning to the article list. (The PWA
+    // is unaffected because the browser's back pops history and the
+    // hashchange listener above applies the route.) The listener mirrors the
+    // on-screen back button by reusing getHandler('onBack') — that path keeps
+    // the #/article/ hash and history in sync. At the root, Android-standard
+    // behavior is to exit. Guarded by isPluginAvailable so OTA bundles on old
+    // APKs (which lack the native plugin) no-op instead of crashing.
+    if (Capacitor.isNativePlatform() && Capacitor.isPluginAvailable('App')) {
+      void import('@capacitor/app').then(({ App }) => {
+        void App.addListener('backButton', () => {
+          if (this.state.settingsOpen || this.state.currentArticleId) {
+            this.getHandler('onBack');
+          } else {
+            void App.exitApp();
+          }
+        });
+      });
+    }
+
     // Auto-sync when connectivity returns (thai-rpg lesson: mobile browsers
     // don't re-check anything on their own)
     const onOnline = () => this.maybeAutoSync();
