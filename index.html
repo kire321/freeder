@@ -75,6 +75,25 @@
         if (!FS) { boot('app.html'); return; }
         var DATA = 'DATA';
 
+        // The web-layer version BAKED INTO THIS APK (injected at build time,
+        // same value as "2026.12.15.13" in src/ota/client.ts). A staged OTA
+        // bundle is only booted when it is NEWER than the APK's own code.
+        var APK_VERSION = '__OTA_VERSION__';
+        function compareVersions(a, b) {
+          function tuple(v) {
+            return String(v).split('.').map(function (p) {
+              var n = parseInt(p, 10);
+              return isNaN(n) ? 0 : n;
+            });
+          }
+          var ta = tuple(a), tb = tuple(b);
+          for (var i = 0; i < Math.max(ta.length, tb.length); i++) {
+            var d = (ta[i] || 0) - (tb[i] || 0);
+            if (d !== 0) return d < 0 ? -1 : 1;
+          }
+          return 0;
+        }
+
         function stat(path) {
           return FS.stat({ path: path, directory: DATA }).then(function () { return true; })
             .catch(function () { return false; });
@@ -91,7 +110,20 @@
               return rm('ota/confirmed.json');
             }).then(function () { boot('app.html'); });
           }
-          return Promise.all([stat('ota/attempted.json'), stat('ota/confirmed.json')]).then(function (m) {
+          // APK precedence (2026-12-22): an APK upgrade carries its own web
+          // layer. A staged bundle older than (or equal to) the code baked
+          // into this APK is redundant — without this check, installing a
+          // newer APK kept booting the OLD staged OTA bundle forever ("up to
+          // date" but the settings version line showed the old bundle date).
+          return FS.readFile({ path: 'ota/current/version.txt', directory: DATA, encoding: 'utf8' }).then(function (v) {
+            return String(v.data).trim();
+          }).catch(function () { return ''; }).then(function (stagedVersion) {
+            if (stagedVersion && compareVersions(stagedVersion, APK_VERSION) <= 0) {
+              return rm('ota/current').then(function () { return rm('ota/attempted.json'); }).then(function () {
+                return rm('ota/confirmed.json');
+              }).then(function () { boot('app.html'); });
+            }
+            return Promise.all([stat('ota/attempted.json'), stat('ota/confirmed.json')]).then(function (m) {
             var attempted = m[0], confirmed = m[1];
             if (attempted && !confirmed) {
               // Rollback: the last update boot never reached the app's init.
@@ -119,6 +151,7 @@
               return confirmed ? rm('ota/confirmed.json') : null;
             }).then(function () {
               boot('/_ota/index.html');
+            });
             });
           });
         }).catch(function (e) {
