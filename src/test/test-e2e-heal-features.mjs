@@ -429,6 +429,59 @@ console.log('=== PART 5: Bug #2 stalled image host never leaves caching banner s
   }
 }
 
+// ===========================================================================
+console.log('=== PART 6: WordPress size-full figures stay content-sized (no blank article gaps) ===');
+{
+  const { context, page } = await newPage();
+  try {
+    await page.evaluate((base) => {
+      const feed = {
+        id: `${base}/fixtures/feed-layout.xml`, url: `${base}/fixtures/feed-layout.xml`,
+        title: 'Layout Feed', htmlUrl: '', status: 'ok', error: null,
+        lastSync: Date.now(), latestItemDate: Date.now(), downloadedBaseline: true, importedAt: 0,
+      };
+      const article = {
+        id: `${feed.id}::layout`, feedId: feed.id, title: 'Figure layout regression',
+        link: `${base}/fixtures/layout.html`, author: '', summaryHTML: '',
+        contentHTML: `<p>BEFORE-FIGURE</p><figure class="wp-block-image size-full"><img src="${base}/fixtures/img-a7.png" alt=""><figcaption>FIGURE-CAPTION</figcaption></figure><p>AFTER-FIGURE</p>`,
+        contentStatus: 'full', imageUrls: [`${base}/fixtures/img-a7.png`], dlState: 'offline',
+        read: false, publishedAt: Date.now(), fetchedAt: Date.now(), scrollPos: 0,
+      };
+      window.__freeder.setState({
+        feeds: [feed], articles: [article], currentArticleId: article.id,
+        showRead: true, isLoading: false,
+      });
+      window.location.hash = `/article/${encodeURIComponent(article.id)}`;
+    }, BASE);
+    await page.waitForSelector('[data-testid="article-view"]', { timeout: 10000 });
+    await page.waitForFunction(() => {
+      const img = document.querySelector('.freeder-article img');
+      return img && img.complete && img.naturalWidth > 0;
+    }, null, { timeout: 10000 });
+    const dims = await page.evaluate(() => {
+      const scroller = document.querySelector('[data-testid="article-scroll"]');
+      const article = document.querySelector('.freeder-article');
+      const figure = document.querySelector('.freeder-article figure');
+      const caption = document.querySelector('.freeder-article figcaption');
+      const after = [...article.querySelectorAll('p')].find((p) => p.textContent.includes('AFTER-FIGURE'));
+      return {
+        scrollerHeight: scroller.scrollHeight,
+        articleHeight: article.getBoundingClientRect().height,
+        figureHeight: figure.getBoundingClientRect().height,
+        captionToAfterGap: after.getBoundingClientRect().top - caption.getBoundingClientRect().bottom,
+      };
+    });
+    check('WordPress size-full figure is content-sized rather than article-height',
+      dims.figureHeight < 400 && dims.figureHeight <= dims.articleHeight * 0.8,
+      JSON.stringify(dims));
+    check('article remains compact with caption adjacent to following text',
+      dims.scrollerHeight < 1500 && dims.captionToAfterGap < 100,
+      JSON.stringify(dims));
+  } finally {
+    await context.close();
+  }
+}
+
 await browser.close();
 proxyChild.kill('SIGKILL');
 console.log(failures === 0 ? '\nALL CHECKS PASSED' : `\n${failures} CHECK(S) FAILED`);

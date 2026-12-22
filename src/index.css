@@ -377,6 +377,11 @@ body {
   background: var(--paper-2);
 }
 .freeder-article figure { margin: 1.2em 0; }
+/* WordPress image blocks use `size-full`, which collides with Tailwind's
+   `.size-full { width:100%; height:100% }` utility. Without this override
+   every figure becomes 100% of the whole article and reading view shows
+   enormous blank gaps between text chunks. */
+.freeder-article figure.size-full { height: auto; }
 .freeder-article figcaption { font-size: 0.78em; color: var(--ink-3); font-family: var(--sans); }
 .freeder-article blockquote {
   margin: 1em 0; padding: 0.2em 0 0.2em 1em;
