@@ -118,6 +118,12 @@ let newArticlesThisSync = 0;
 // The user-facing target is <100MB total origin usage; 80MB of images leaves
 // headroom for articles/feed metadata in IndexedDB.
 export const IMAGE_CACHE_BUDGET_BYTES = 80 * 1024 * 1024;
+// Overall wall-clock cap for one prefetch pass (2026-12-22): every individual
+// cache/verify call is timeout-bounded, but a slow network could still stack
+// several bounded passes into many minutes of "Caching images" banner. After
+// the deadline the pass stops; the next sync resumes cheaply (cached URLs are
+// skipped).
+export const PREFETCH_DEADLINE_MS = 90000;
 
 // Test hook: absolute-usage override (bytes) for deterministic cutoff/eviction
 // tests — same semantics as the budget, set via localStorage.
@@ -611,11 +617,13 @@ async function prefetchImagesInner(host: SyncHost): Promise<void> {
     return t;
   };
   const attempted: string[] = [];
+  const prefetchDeadline = Date.now() + PREFETCH_DEADLINE_MS;
+  const remainingMs = () => prefetchDeadline - Date.now();
   for (const { art, urls } of candidates) {
     if (urls.length === 0) continue;
-    if (keepBytes() >= budget) break;
+    if (keepBytes() >= budget || remainingMs() < 5000) break;
     host.apply(Handlers.onSyncProgress(host.getState(), env, { label: `Caching images for ${art.title.slice(0, 40)}…` }));
-    const res = await cacheImagesViaSW(urls, state.proxyUrl || '');
+    const res = await cacheImagesViaSW(urls, state.proxyUrl || '', Math.max(5000, Math.min(60000, remainingMs())));
     for (const [u, s] of Object.entries(res.sizes || {})) sizes[u] = s;
     attempted.push(...urls);
   }
@@ -623,11 +631,11 @@ async function prefetchImagesInner(host: SyncHost): Promise<void> {
   // VERIFY, then REPAIR gaps once (thai-rpg lesson #2/#12) — over the
   // attempted set only; sets the budget skipped must not be re-cached.
   let missing: string[] = [];
-  if (attempted.length > 0) {
+  if (attempted.length > 0 && remainingMs() >= 5000) {
     ({ missing } = await findImagesInCache(attempted));
-    if (missing.length > 0) {
+    if (missing.length > 0 && remainingMs() >= 5000) {
       host.apply(Handlers.onSyncProgress(host.getState(), env, { label: `Retrying ${missing.length} images…` }));
-      const res = await cacheImagesViaSW(missing, state.proxyUrl || '');
+      const res = await cacheImagesViaSW(missing, state.proxyUrl || '', Math.max(5000, Math.min(60000, remainingMs())));
       for (const [u, s] of Object.entries(res.sizes || {})) sizes[u] = s;
       ({ missing } = await findImagesInCache(attempted));
     }
@@ -645,10 +653,10 @@ async function prefetchImagesInner(host: SyncHost): Promise<void> {
     const unverified = [...keep].filter((u) => !verified[u]);
     // Chunked so a large keep-set cannot exceed one message's timeout and
     // silently drop decode stamps for thousands of images.
-    for (let i = 0; i < unverified.length; i += 60) {
+    for (let i = 0; i < unverified.length && remainingMs() >= 5000; i += 60) {
       const chunk = unverified.slice(i, i + 60);
       host.apply(Handlers.onSyncProgress(host.getState(), env, { label: `Verifying ${unverified.length} cached images…` }));
-      const res = await verifyImagesInSW(chunk, 45000);
+      const res = await verifyImagesInSW(chunk, Math.max(5000, Math.min(45000, remainingMs())));
       for (const u of res.verified) verified[u] = 1;
       for (const [u, s] of Object.entries(res.sizes || {})) sizes[u] = s;
       const bad = res.undecodable;
@@ -657,11 +665,11 @@ async function prefetchImagesInner(host: SyncHost): Promise<void> {
         // Drop the corrupt copies from EVERY cache generation first —
         // cache.put would only overwrite the current one, leaving the stale
         // body in a legacy cache to be found and served again.
-        await deleteImagesViaSW(bad);
+        await deleteImagesViaSW(bad, Math.max(2000, Math.min(30000, remainingMs())));
         for (const u of bad) delete sizes[u];
-        const rr = await cacheImagesViaSW(bad, state.proxyUrl || '');
+        const rr = await cacheImagesViaSW(bad, state.proxyUrl || '', Math.max(5000, Math.min(60000, remainingMs())));
         for (const [u, s] of Object.entries(rr.sizes || {})) sizes[u] = s;
-        const res2 = await verifyImagesInSW(bad, 45000);
+        const res2 = await verifyImagesInSW(bad, Math.max(5000, Math.min(45000, remainingMs())));
         for (const u of res2.verified) verified[u] = 1;
         for (const [u, s] of Object.entries(res2.sizes || {})) sizes[u] = s;
       }

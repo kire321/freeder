@@ -13,7 +13,16 @@ const OTA_VERSION = JSON.parse(
 // https://vite.dev/config/
 export default defineConfig({
   base: './',
-  plugins: [react()],
+  plugins: [react(), {
+    // The OTA bootloader in index.html is an INLINE script (precached by the
+    // SW — no external chunks allowed), so it cannot import __OTA_VERSION__.
+    // Inject the same value the JS bundle gets so the bootloader can compare
+    // a staged update bundle against the APK's own web layer.
+    name: 'freeder-ota-version-in-html',
+    transformIndexHtml(html) {
+      return html.replace('__OTA_VERSION__', JSON.stringify(OTA_VERSION))
+    },
+  }],
   define: {
     // Build-time version shown in Settings and in the update toast
     __APP_VERSION__: JSON.stringify(new Date().toISOString().slice(0, 10)),
