@@ -11,6 +11,13 @@ export const DOWNLOAD_STATES: string[];
 
 export function isHttpFailureMessage(message: any): boolean;
 export function normalizeLoadedState(feeds: any[], articles: any[]): { feeds: any[]; articles: any[] };
+// Transient feed-inline content stash (see controller.js): lets an explicit
+// download of a full-text-feed article succeed from the feed copy without a
+// page fetch, while 'none' articles never persist full content.
+export function rememberFeedInlineContent(id: string, html: string): void;
+export function peekFeedInlineContent(id: string): string | undefined;
+export function consumeFeedInlineContent(id: string): void;
+export function clearFeedInlineContent(): void;
 
 export function makeInitialState(): any;
 export function parseOPML(xmlText: string, DOMParserImpl: any): Array<{ title: string; xmlUrl: string; htmlUrl: string }>;

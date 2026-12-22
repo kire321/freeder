@@ -40,7 +40,7 @@ const check = (name, cond, extra = '') => {
 // SMBC preconditions (smbc-comics.com sends no ACAO either; verified).
 const pngBytes = readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures', 'img-comic.png'));
 const imgServer = http.createServer((req, res) => {
-  if (req.url === '/pic-a.png') {
+  if (req.url === '/pic-a.png' || req.url === '/opaque-only.png') {
     res.writeHead(200, { 'Content-Type': 'image/png' });
     res.end(pngBytes);
   } else {
@@ -198,6 +198,47 @@ await openArticle('Comic Verify');
 report = await articleImgReport();
 console.log('   [render]', JSON.stringify(report));
 check('images still render (verified entries untouched)', report.placeholders === 0 && report.imgs.every((i) => i.ok));
+
+// ---------- STEP 4: opaque entries must NOT fail decode-verify -------------
+// 2026-12-21 bug #1 root cause on PWA: verifyImages called resp.arrayBuffer()
+// on OPAQUE responses — opaque bodies are script-invisible (byteLength 0), so
+// every opaque cached image was declared "undecodable", deleted by the app
+// and re-fetched on every sync; any re-fetch failure left the article with a
+// permanently missing image ("random images missing"). The SW must mark
+// opaque entries verified without touching their bodies.
+console.log('STEP 4: opaque CacheStorage entries pass VERIFY_IMAGES (never deleted as 0-byte)');
+const opaqueUrl = `${IMG_ORIGIN}/opaque-only.png`;
+const opaqueVerify = await page.evaluate(async (u) => {
+  const cacheName = 'freeder-opaque-regression-test';
+  const cache = await caches.open(cacheName);
+  // Put a REAL opaque no-cors response into a freeder-* cache.
+  const resp = await fetch(u, { mode: 'no-cors' });
+  await cache.put(new Request(u, { mode: 'no-cors' }), resp);
+  const cachedBefore = await cache.match(u, { ignoreVary: true });
+  const sw = navigator.serviceWorker.controller || (await navigator.serviceWorker.ready).active;
+  const result = await new Promise((resolve, reject) => {
+    const id = 987654;
+    const timer = setTimeout(() => reject(new Error('VERIFY_IMAGES timed out')), 30000);
+    const onMsg = (ev) => {
+      if (ev.data?.type === 'VERIFY_IMAGES_DONE' && ev.data?.id === id) {
+        clearTimeout(timer);
+        navigator.serviceWorker.removeEventListener('message', onMsg);
+        resolve(ev.data.result);
+      }
+    };
+    navigator.serviceWorker.addEventListener('message', onMsg);
+    sw.postMessage({ type: 'VERIFY_IMAGES', urls: [u], id });
+  });
+  const stillThere = !!(await cache.match(u, { ignoreVary: true }));
+  await caches.delete(cacheName);
+  return { type: cachedBefore?.type, verified: result.verified, undecodable: result.undecodable, stillThere };
+}, opaqueUrl);
+console.log('   [opaque verify]', JSON.stringify(opaqueVerify));
+check('test put a genuine opaque response (type === opaque)', opaqueVerify.type === 'opaque', opaqueVerify.type);
+check('SW marks opaque entry verified (not undecodable from 0-byte arrayBuffer)',
+  opaqueVerify.verified.includes(opaqueUrl) && opaqueVerify.undecodable.length === 0,
+  JSON.stringify(opaqueVerify));
+check('opaque entry still in cache after verify', opaqueVerify.stillThere);
 
 await browser.close();
 imgServer.close();

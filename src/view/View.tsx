@@ -6,8 +6,9 @@
 import React, { useRef, useState, useEffect, memo } from 'react';
 import {
   Menu, RefreshCw, Eye, EyeOff, Check, Trash2, ArrowLeft, X, Mail,
-  Upload, Download, Plus, Rss, Image as ImageIcon, BookOpen, HardDrive, AlertTriangle, Clock,
+  Upload, Download, Plus, Rss, Image as ImageIcon, BookOpen, HardDrive, AlertTriangle, Clock, Ban,
 } from 'lucide-react';
+import { parseSrcsetEntries } from '../shared/article-extract.js';
 
 // ---------------------------------------------------------------- helpers
 
@@ -232,31 +233,106 @@ function NoticeCard({ notice, handler }: any) {
 
 function ArticleView({ article, isNative, handler }: any) {
   const bodyRef = useRef<HTMLDivElement>(null);
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  const restoringRef = useRef(false);
+  const lastYRef = useRef(0);
+  const lastSaveRef = useRef(0);
+  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const articleId = article?.id;
 
-  // Capacitor migration: in the native build no SW serves cached images, so
-  // inline article images (raw sanitized HTML) need their src rewritten to
-  // the app-private file URL when cached. Runs before the broken-image
-  // placeholder effect below so a cache hit never looks "missing".
+  // Unified native image rewrite + broken-image placeholders (2026-12-21):
+  //   - Rewrite src AND srcset AND <picture><source srcset> — changing src
+  //     alone was ignored by the browser whenever srcset (or a <source>)
+  //     remained, so the WebView kept requesting the REMOTE variant even when
+  //     the local file was cached (bug #1 random missing images on native).
+  //   - Keep only locally-cached srcset candidates (or remove srcset so the
+  //     cached local `src` is used); remove <source> elements that have no
+  //     cached candidates so they cannot override the rewritten <img src>.
+  //   - Attach placeholder checks ONLY AFTER the async local rewrite finishes
+  //     (previously placeholders ran at mount before cachedImageUrl resolved
+  //     and could replace an image that was about to be rewritten to disk).
   useEffect(() => {
-    if (!isNative) return;
     const el = bodyRef.current;
     if (!el) return;
     let cancelled = false;
-    (async () => {
-      const { cachedImageUrl } = await import('../model/native-image-cache.js');
-      if (cancelled) return;
-      el.querySelectorAll('img[src]').forEach((node) => {
-        const img = node as HTMLImageElement;
-        const src = img.getAttribute('src') || '';
-        if (!src || img.dataset.frNativeRewritten) return;
-        img.dataset.frNativeRewritten = '1';
-        cachedImageUrl(src).then((url) => {
-          if (!cancelled && url !== src) img.setAttribute('src', url);
-        });
+    const cleanups: Array<() => void> = [];
+
+    const fix = (img: HTMLImageElement) => {
+      if (!img.isConnected || img.dataset.frMissing) return;
+      img.dataset.frMissing = '1';
+      const ph = document.createElement('div');
+      ph.className = 'freeder-img-missing';
+      ph.setAttribute('data-testid', 'img-missing');
+      ph.textContent = 'Image not available offline';
+      img.replaceWith(ph);
+    };
+    const attachPlaceholders = () => {
+      if (cancelled || !bodyRef.current) return;
+      el.querySelectorAll('img').forEach((img) => {
+        if ((img as HTMLImageElement).dataset.frMissing) return;
+        if (img.complete && img.naturalWidth === 0) fix(img as HTMLImageElement);
+        else {
+          const onErr = () => fix(img as HTMLImageElement);
+          img.addEventListener('error', onErr, { once: true });
+          cleanups.push(() => img.removeEventListener('error', onErr));
+        }
       });
-    })();
-    return () => { cancelled = true; };
-  }, [article?.id, article?.contentHTML, article?.summaryHTML, isNative]);
+    };
+
+    (async () => {
+      if (isNative) {
+        const { cachedImageUrl } = await import('../model/native-image-cache.js');
+        if (cancelled) return;
+        const isLocal = (u: string, orig: string) => !!u && u !== orig && u.includes('_capacitor_file_');
+        const serialize = (entries: any[]) => entries
+          .map((m) => (m.descriptors ? `${m.local} ${m.descriptors}` : m.local)).join(', ');
+
+        await Promise.all(Array.from(el.querySelectorAll('source[srcset]')).map(async (node) => {
+          const source = node as HTMLSourceElement;
+          const entries = parseSrcsetEntries(source.getAttribute('srcset') || '');
+          const mapped = await Promise.all(entries.map(async (e) => ({ ...e, local: await cachedImageUrl(e.url) })));
+          if (cancelled) return;
+          const kept = mapped.filter((m) => isLocal(m.local, m.url));
+          if (kept.length > 0) source.setAttribute('srcset', serialize(kept));
+          else source.remove();
+        }));
+        await Promise.all(Array.from(el.querySelectorAll('img')).map(async (node) => {
+          const img = node as HTMLImageElement;
+          if (cancelled) return;
+          const origSrc = img.getAttribute('src') || '';
+          img.dataset.frOrigSrc = origSrc;
+          const srcsetAttr = img.getAttribute('srcset');
+          const cachedSrcP = origSrc ? cachedImageUrl(origSrc) : Promise.resolve('');
+          const mappedSrcsetP = srcsetAttr
+            ? Promise.all(parseSrcsetEntries(srcsetAttr).map(async (e) => ({ ...e, local: await cachedImageUrl(e.url) })))
+            : Promise.resolve([]);
+          const [cachedSrc, mappedSrcset] = await Promise.all([cachedSrcP, mappedSrcsetP]);
+          if (cancelled) return;
+          const srcIsLocal = isLocal(cachedSrc, origSrc);
+          const keptEntries = mappedSrcset.filter((m) => isLocal(m.local, m.url));
+          if (srcIsLocal) img.setAttribute('src', cachedSrc);
+          if (srcsetAttr) {
+            if (keptEntries.length > 0) {
+              img.setAttribute('srcset', serialize(keptEntries));
+              if (!srcIsLocal) img.setAttribute('src', keptEntries[0].local);
+            } else {
+              // No cached srcset candidate: dropping srcset makes the browser
+              // fall back to the (local, cached) src we just set instead of
+              // fetching a remote srcset URL offline.
+              img.removeAttribute('srcset');
+            }
+          }
+        }));
+      }
+      attachPlaceholders();
+    })().catch((e) => {
+      console.warn('[ArticleView] image rewrite/placeholder pass error:', e);
+      attachPlaceholders();
+    });
+
+    return () => { cancelled = true; cleanups.forEach((fn) => fn()); };
+  }, [articleId, article?.contentHTML, article?.summaryHTML, isNative]);
+
   // Backlog item 2 (2026-12-05): while reading, the header slides away on
   // scroll-down (full-screen reading) and returns on scroll-up. Direction is
   // read off .article-scroll's own scrollTop with a small dead zone so rubber-
@@ -266,32 +342,89 @@ function ArticleView({ article, isNative, handler }: any) {
   useEffect(() => {
     setHdrHidden(false);
     lastScrollY.current = 0;
+    lastYRef.current = article?.scrollPos || 0;
   }, [article?.id]);
+
+  // Feature #4 (2026-12-21): restore the saved reading position when opening
+  // an article (including after an app restart) and persist it while reading
+  // and on exit. Deps deliberately keyed on articleId ONLY so incoming scroll
+  // saves never yank the reader mid-scroll.
+  useEffect(() => {
+    const scroller = scrollerRef.current;
+    if (!scroller || !articleId) return;
+    const target = Math.max(0, Number(article?.scrollPos) || 0);
+    let userTouched = false;
+    let appliedOnce = false;
+    let lastSetY = target;
+    restoringRef.current = true;
+    const applyPos = () => {
+      if (userTouched || !scrollerRef.current) return;
+      // Late layout retries must never yank a reader back when they have
+      // already scrolled somewhere else since our last restore write.
+      if (appliedOnce && Math.abs(scrollerRef.current.scrollTop - lastSetY) > 2) {
+        userTouched = true;
+        restoringRef.current = false;
+        return;
+      }
+      restoringRef.current = true;
+      scrollerRef.current.scrollTop = target;
+      // Track the ACTUAL post-write scrollTop (can be clamped if content has
+      // not finished laying out yet) so retries retry instead of aborting.
+      lastSetY = scrollerRef.current.scrollTop;
+      appliedOnce = true;
+      lastYRef.current = target;
+      lastScrollY.current = target;
+    };
+    applyPos();
+    const raf = requestAnimationFrame(() => { applyPos(); });
+    const t1 = setTimeout(applyPos, 150);
+    const t2 = setTimeout(() => { applyPos(); restoringRef.current = false; }, 600);
+    const onUserInput = () => { userTouched = true; restoringRef.current = false; };
+    scroller.addEventListener('touchstart', onUserInput, { passive: true });
+    scroller.addEventListener('wheel', onUserInput, { passive: true });
+    scroller.addEventListener('mousedown', onUserInput, { passive: true });
+    window.addEventListener('keydown', onUserInput);
+    return () => {
+      cancelAnimationFrame(raf);
+      clearTimeout(t1);
+      clearTimeout(t2);
+      restoringRef.current = false;
+      scroller.removeEventListener('touchstart', onUserInput);
+      scroller.removeEventListener('wheel', onUserInput);
+      scroller.removeEventListener('mousedown', onUserInput);
+      window.removeEventListener('keydown', onUserInput);
+      if (saveTimerRef.current) { clearTimeout(saveTimerRef.current); saveTimerRef.current = null; }
+      handler('onSaveArticleScroll', articleId, lastYRef.current);
+    };
+  }, [articleId]);
+
   const onArticleScroll = (e: React.UIEvent<HTMLDivElement>) => {
     const y = e.currentTarget.scrollTop;
+    lastYRef.current = y;
     const dy = y - lastScrollY.current;
     lastScrollY.current = y;
-    if (y <= 8) setHdrHidden(false);
-    else if (dy > 4) setHdrHidden(true);
-    else if (dy < -4) setHdrHidden(false);
+    if (!restoringRef.current) {
+      if (y <= 8) setHdrHidden(false);
+      else if (dy > 4) setHdrHidden(true);
+      else if (dy < -4) setHdrHidden(false);
+    }
+    if (!articleId) return;
+    const now = Date.now();
+    const elapsed = now - lastSaveRef.current;
+    if (elapsed > 250) {
+      lastSaveRef.current = now;
+      if (saveTimerRef.current) { clearTimeout(saveTimerRef.current); saveTimerRef.current = null; }
+      handler('onSaveArticleScroll', articleId, y);
+    } else if (!saveTimerRef.current) {
+      // Trailing edge: without this, a final scroll within the throttle window
+      // was silently dropped if the user stopped scrolling and reloaded/closed.
+      saveTimerRef.current = setTimeout(() => {
+        saveTimerRef.current = null;
+        lastSaveRef.current = Date.now();
+        handler('onSaveArticleScroll', articleId, lastYRef.current);
+      }, 260 - elapsed);
+    }
   };
-
-  // Broken (uncached) images become explicit placeholders — the user must
-  // KNOW something is missing from the article.
-  useEffect(() => {
-    const el = bodyRef.current;
-    if (!el) return;
-    const fix = (img: HTMLImageElement) => {
-      const ph = document.createElement('div');
-      ph.className = 'freeder-img-missing';
-      ph.textContent = 'Image not available offline';
-      img.replaceWith(ph);
-    };
-    el.querySelectorAll('img').forEach((img) => {
-      if (img.complete && img.naturalWidth === 0) fix(img as HTMLImageElement);
-      else img.addEventListener('error', () => fix(img as HTMLImageElement), { once: true });
-    });
-  }, [article?.id, article?.contentHTML]);
 
   if (!article) return null;
   // The "summary only" banner must not claim content is missing when the
@@ -334,7 +467,7 @@ function ArticleView({ article, isNative, handler }: any) {
           <Check size={18} /> {article.read ? 'Read' : 'Mark as read'}
         </button>
       </header>
-      <div className="article-scroll" data-testid="article-scroll" onScroll={onArticleScroll}>
+      <div className="article-scroll" data-testid="article-scroll" ref={scrollerRef} onScroll={onArticleScroll}>
         <h1 className="article-title">{article.title}</h1>
         {article.contentStatus !== 'full' && summaryThin && (
           <div className="offline-banner" data-testid="summary-banner">
@@ -434,6 +567,12 @@ function ActionMenu({ actionMenu, articles, handler }: any) {
             </button>
           </>
         )}
+        {/* Feature #5 (2026-12-21): per-feed skip phrase, also reachable from
+            the article long-press menu, prefilled with the article's title. */}
+        <button data-testid="article-skip-phrase" className="sheet-btn"
+          onClick={() => handler('onOpenArticleSkipPhrase', actionMenu.articleId)}>
+          <Ban size={18} /> Skip phrase from title…
+        </button>
         {/* Read status is a toggle: long-pressing a READ article offers the
             unread variants (2026-12-08). Testids stay the same — same slot.
             2026-12-09: "this and all above" variants added next to the below
@@ -561,7 +700,7 @@ function SkipPhraseModal({ modal, handler }: any) {
     openedAt.current = Date.now();
     tailSwallowed.current = false;
     sawPointer.current = false;
-    setValue(modal.phrase || '');
+    setValue(modal.initialValue ?? modal.phrase ?? '');
     const mark = () => { sawPointer.current = true; };
     window.addEventListener('pointerdown', mark, true);
     window.addEventListener('touchstart', mark, true);
@@ -569,7 +708,7 @@ function SkipPhraseModal({ modal, handler }: any) {
       window.removeEventListener('pointerdown', mark, true);
       window.removeEventListener('touchstart', mark, true);
     };
-  }, [modal?.feedId]);
+  }, [modal?.feedId, modal?.initialValue, modal?.fromArticle]);
   if (!modal) return null;
   const swallowTail = (e: any) => {
     if (tailSwallowed.current || sawPointer.current) return;
@@ -589,6 +728,9 @@ function SkipPhraseModal({ modal, handler }: any) {
           Articles whose title contains this phrase are marked read and never downloaded.
           Matching unread articles are swept when you first set it.
         </p>
+        {modal.fromArticle && (
+          <p className="drawer-note">Prefilled with this article's title — edit it down to a phrase to skip matching posts.</p>
+        )}
         <input
           className="skip-modal-input"
           data-testid="skip-phrase-input"

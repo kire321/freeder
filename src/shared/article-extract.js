@@ -252,6 +252,42 @@ export function collectImageUrlsFromHTML(html, baseUrl, DOMParserImpl) {
   return urls;
 }
 
+// Primary-src-first image URL collection for prefetch (2026-12-21 bug #1):
+// an <img> carries `src` PLUS srcset variants — if we interleave them per
+// element and slice to a cap, the tail images lose even their primary `src`
+// while earlier images consume 3 slots each. Collect every <img>'s primary
+// src FIRST, then srcset/source/poster URLs, so the rendered default image
+// of EVERY image in the article is cached before any variant is skipped.
+export function collectPrimaryFirstImageUrls(html, baseUrl, DOMParserImpl) {
+  if (!html) return [];
+  const doc = parse(`<div id="freeder-scan">${html}</div>`, 'text/html', DOMParserImpl);
+  const root = doc.getElementById('freeder-scan') || doc.body || doc.documentElement;
+  const primary = [];
+  const secondary = [];
+  const push = (arr, u) => {
+    if (u && isHttpUrl(u) && !primary.includes(u) && !secondary.includes(u)) arr.push(u);
+  };
+  const els = root.querySelectorAll('img, source, video, audio');
+  for (const el of els) {
+    if (el.tagName === 'IMG') {
+      const src = el.getAttribute('src') || el.getAttribute('data-src');
+      if (src && !src.startsWith('data:')) push(primary, absolutize(src, baseUrl));
+    } else if (el.tagName === 'SOURCE') {
+      const src = el.getAttribute('src');
+      if (src && !src.startsWith('data:')) push(secondary, absolutize(src, baseUrl));
+    }
+    const srcset = el.getAttribute('srcset') || el.getAttribute('data-srcset');
+    if (srcset) {
+      for (const entry of parseSrcsetEntries(srcset)) {
+        if (!entry.url.startsWith('data:')) push(secondary, absolutize(entry.url, baseUrl));
+      }
+    }
+    const poster = el.getAttribute('poster');
+    if (poster) push(secondary, absolutize(poster, baseUrl));
+  }
+  return [...primary, ...secondary];
+}
+
 // Sanitize feed-provided HTML (description / content:encoded). Keeps the markup
 // structure; only drops/replaces what can't work offline.
 export function sanitizeArticleHTML(html, baseUrl, DOMParserImpl) {

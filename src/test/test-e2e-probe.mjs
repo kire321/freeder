@@ -143,7 +143,12 @@ try {
         return m ? decodeURIComponent(m[1]) : u;
       };
       const storedNorm = (art.imageUrls || []).map(norm);
-      const eq = JSON.stringify(storedNorm) === JSON.stringify(GRIZZLE_GOLDEN.imageUrls);
+      // Order-insensitive SET equality: the 2026-12-21 bug #1 fix collects
+      // primary src URLs before srcset variants, so stored order is now
+      // primary-first, not harvested document order. The integrity invariant
+      // is the exact URL set — every signed comma URL verbatim, none lost.
+      const eq = storedNorm.length === GRIZZLE_GOLDEN.imageUrls.length
+        && storedNorm.every((u) => GRIZZLE_GOLDEN.imageUrls.includes(u));
       check('stored imageUrls EXACTLY equal the golden set', eq,
         `${(art.imageUrls || []).length} stored vs ${GRIZZLE_GOLDEN.imageUrls.length} golden`);
       if (!eq) {

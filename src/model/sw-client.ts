@@ -27,7 +27,7 @@ async function nativeImages(): Promise<typeof import('./native-image-cache.js')>
 
 let messageId = 0;
 
-export function waitForSWController(timeoutMs = 30000): Promise<boolean> {
+export function waitForSWController(timeoutMs = 15000): Promise<boolean> {
   if (isNative()) return Promise.resolve(false); // no SW in the APK
   return new Promise((resolve) => {
     if (!('serviceWorker' in navigator)) return resolve(false);
@@ -46,24 +46,34 @@ async function swReady(): Promise<ServiceWorker | null> {
 }
 
 function postAndWait<T>(payload: Record<string, any>, match: (data: any) => T | null, timeoutMs: number): Promise<T> {
-  return new Promise(async (resolve, reject) => {
-    const sw = await swReady();
-    if (!sw) return reject(new Error('No service worker'));
+  return new Promise<T>((resolve, reject) => {
     const id = ++messageId;
-    const timer = setTimeout(() => {
+    let settled = false;
+    // Arm the timeout BEFORE awaiting navigator.serviceWorker.ready — a
+    // browser where SW startup never settles must still time out cleanly.
+    const timer = setTimeout(() => finish(new Error('SW message timeout')), timeoutMs);
+    const finish = (err: Error | null, val?: T) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
       navigator.serviceWorker.removeEventListener('message', onMsg);
-      reject(new Error('SW message timeout'));
-    }, timeoutMs);
+      if (err) reject(err); else resolve(val as T);
+    };
     const onMsg = (event: MessageEvent) => {
+      if (!event.data || typeof event.data !== 'object' || event.data.id !== id) return;
       const matched = match({ ...event.data, __id: id });
-      if (matched != null) {
-        clearTimeout(timer);
-        navigator.serviceWorker.removeEventListener('message', onMsg);
-        resolve(matched);
-      }
+      if (matched != null) finish(null, matched);
     };
     navigator.serviceWorker.addEventListener('message', onMsg);
-    sw.postMessage({ ...payload, id });
+    swReady().then((sw) => {
+      if (settled) return;
+      if (!sw) return finish(new Error('No service worker'));
+      try {
+        sw.postMessage({ ...payload, id });
+      } catch (e) {
+        finish(e instanceof Error ? e : new Error(String(e)));
+      }
+    }, (e) => finish(e instanceof Error ? e : new Error(String(e))));
   });
 }
 
@@ -77,33 +87,53 @@ export interface CacheImagesResult {
   sizes: Record<string, number>;
 }
 
-export async function cacheImagesViaSW(urls: string[], proxyTemplate = '', timeoutMs = 120000): Promise<CacheImagesResult> {
+function withTimeout<T>(p: Promise<T>, ms: number, fallback: T): Promise<T> {
+  return new Promise<T>((resolve) => {
+    const t = setTimeout(() => resolve(fallback), ms);
+    p.then((v) => { clearTimeout(t); resolve(v); }, () => { clearTimeout(t); resolve(fallback); });
+  });
+}
+
+export async function cacheImagesViaSW(urls: string[], proxyTemplate = '', timeoutMs = 60000): Promise<CacheImagesResult> {
   if (urls.length === 0) return { cached: [], failed: [], alreadyCached: 0, sizes: {} };
   const unique = [...new Set(urls)];
+  const fallback = { cached: [], failed: unique, alreadyCached: 0, sizes: {} };
   if (isNative()) {
-    const { sizes, cached, failed } = await (await nativeImages()).cacheImagesNative(unique, proxyTemplate);
-    // Native: already-present entries are counted into `cached` with their
-    // measured sizes (the file cache has no separate alreadyCached notion);
-    // sync.ts only consumes `sizes` and membership, so this is compatible.
-    return { cached, failed, alreadyCached: 0, sizes };
+    // Wrap native too: a bridge stall must never hold prefetchImages past the
+    // per-batch timeout. Also pass an internal budget so the native worker
+    // pool stops dequeuing new URLs before the outer race fires.
+    return withTimeout(
+      (async () => {
+        const { sizes, cached, failed } = await (await nativeImages()).cacheImagesNative(unique, proxyTemplate, Math.max(5000, timeoutMs - 4000));
+        return { cached, failed, alreadyCached: 0, sizes };
+      })(),
+      timeoutMs,
+      fallback,
+    );
   }
   try {
     const results = await postAndWait(
-      { type: 'CACHE_URLS', urls: unique, proxyTemplate },
+      { type: 'CACHE_URLS', urls: unique, proxyTemplate, budgetMs: Math.max(3000, timeoutMs - 8000) },
       (data) => (data && data.type === 'CACHE_URLS_DONE' && data.id === data.__id ? data.results : null),
       timeoutMs,
     );
     return { sizes: {}, ...results };
   } catch {
-    return { cached: [], failed: unique, alreadyCached: 0, sizes: {} };
+    return fallback;
   }
 }
 
 // App-driven housekeeping (2026-12-04 quota fix): delete every cached entry
 // that is neither in keep nor an app-shell asset (leaked preview thumbnails,
 // stale feed responses, pre-fix opaque junk). Returns the deleted count.
-export async function pruneImagesViaSW(keep: string[], timeoutMs = 120000): Promise<number> {
-  if (isNative()) return (await nativeImages()).pruneImagesNative([...new Set(keep)]);
+export async function pruneImagesViaSW(keep: string[], timeoutMs = 60000): Promise<number> {
+  if (isNative()) {
+    return withTimeout(
+      (async () => (await nativeImages()).pruneImagesNative([...new Set(keep)]))(),
+      Math.min(timeoutMs, 45000),
+      0,
+    );
+  }
   try {
     const deleted = await postAndWait(
       { type: 'PRUNE_IMAGES', keep: [...new Set(keep)] },
@@ -120,15 +150,21 @@ export async function pruneImagesViaSW(keep: string[], timeoutMs = 120000): Prom
 // returns which of the given URLs hold DECODABLE images plus refreshed byte
 // sizes. Absent URLs are neither verified nor undecodable — membership is the
 // app's separate concern.
-export async function verifyImagesInSW(urls: string[], timeoutMs = 120000): Promise<{ verified: string[]; undecodable: string[]; sizes: Record<string, number> }> {
+export async function verifyImagesInSW(urls: string[], timeoutMs = 60000): Promise<{ verified: string[]; undecodable: string[]; sizes: Record<string, number> }> {
   if (urls.length === 0) return { verified: [], undecodable: [], sizes: {} };
   if (isNative()) {
-    const { verified, bad } = await (await nativeImages()).verifyImagesNative([...new Set(urls)]);
-    return { verified, undecodable: bad, sizes: {} };
+    return withTimeout(
+      (async () => {
+        const { verified, bad, sizes } = await (await nativeImages()).verifyImagesNative([...new Set(urls)]);
+        return { verified, undecodable: bad, sizes: sizes || {} };
+      })(),
+      timeoutMs,
+      { verified: [], undecodable: [], sizes: {} },
+    );
   }
   try {
     const result = await postAndWait(
-      { type: 'VERIFY_IMAGES', urls: [...new Set(urls)] },
+      { type: 'VERIFY_IMAGES', urls: [...new Set(urls)], budgetMs: Math.max(3000, timeoutMs - 8000) },
       (data) => (data && data.type === 'VERIFY_IMAGES_DONE' && data.id === data.__id ? data.result : null),
       timeoutMs,
     );
@@ -139,9 +175,15 @@ export async function verifyImagesInSW(urls: string[], timeoutMs = 120000): Prom
 }
 
 // Exact-URL deletion across all freeder caches (oldest-first quota eviction).
-export async function deleteImagesViaSW(urls: string[], timeoutMs = 60000): Promise<number> {
+export async function deleteImagesViaSW(urls: string[], timeoutMs = 30000): Promise<number> {
   if (urls.length === 0) return 0;
-  if (isNative()) return (await nativeImages()).deleteImagesNative([...new Set(urls)]);
+  if (isNative()) {
+    return withTimeout(
+      (async () => (await nativeImages()).deleteImagesNative([...new Set(urls)]))(),
+      timeoutMs,
+      0,
+    );
+  }
   try {
     const deleted = await postAndWait(
       { type: 'DELETE_URLS', urls: [...new Set(urls)] },
@@ -157,28 +199,37 @@ export async function deleteImagesViaSW(urls: string[], timeoutMs = 60000): Prom
 // Cache API membership check across ALL freeder caches (thai-rpg lesson:
 // a resolved fetch is NOT evidence of caching — check the cache).
 export async function findImagesInCache(urls: string[]): Promise<{ present: Set<string>; missing: string[] }> {
+  const fallback = { present: new Set<string>(), missing: urls };
   if (isNative()) {
-    const { present, missing } = await (await nativeImages()).findImagesNative(urls);
-    return { present: new Set(present), missing };
+    return withTimeout(
+      (async () => {
+        const { present, missing } = await (await nativeImages()).findImagesNative(urls);
+        return { present: new Set<string>(present), missing };
+      })(),
+      30000,
+      fallback,
+    );
   }
-  const present = new Set<string>();
-  const names = (await caches.keys()).filter((n) => n.startsWith('freeder'));
-  for (const name of names) {
-    const cache = await caches.open(name);
-    for (const url of urls) {
-      if (present.has(url)) continue;
-      // EXACT match only — ignoreSearch fallback is for SERVING, not for
-      // verification (all rewritten test-proxy URLs share one path; ignoring
-      // the query would "verify" the wrong image).
-      const hit = await cache.match(url, { ignoreVary: true });
-      if (hit) present.add(url);
+  return withTimeout((async () => {
+    const present = new Set<string>();
+    const names = (await caches.keys()).filter((n) => n.startsWith('freeder'));
+    for (const name of names) {
+      const cache = await caches.open(name);
+      for (const url of urls) {
+        if (present.has(url)) continue;
+        // EXACT match only — ignoreSearch fallback is for SERVING, not for
+        // verification (proxied URLs share one path; ignoring the query would
+        // "verify" the wrong image).
+        const hit = await cache.match(url, { ignoreVary: true });
+        if (hit) present.add(url);
+      }
     }
-  }
-  return { present, missing: urls.filter((u) => !present.has(u)) };
+    return { present, missing: urls.filter((u) => !present.has(u)) };
+  })(), 30000, fallback);
 }
 
 export async function countCachedImages(): Promise<number> {
-  if (isNative()) return (await nativeImages()).countImagesNative();
+  if (isNative()) return withTimeout((async () => (await nativeImages()).countImagesNative())(), 20000, 0);
   try {
     const names = (await caches.keys()).filter((n) => n.startsWith('freeder') && !n.includes('content'));
     let count = 0;

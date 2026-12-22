@@ -50,7 +50,8 @@ const art = (state, title) => state.articles.find((a) => a.title === title);
   const env = makeEnv();
   let state = syncedState();
   // One matching article is already read (must keep its readAt), one is pending
-  // with explicit intent (must be refused WITHOUT stripping content).
+  // with explicit intent (refused to 'none'; per 2026-12-21 cache-leak rule,
+  // moving to 'none' strips full content and image bookkeeping).
   state = apply(state, Handlers.onMarkArticleRead(state, env, art(state, 'SPONSORED weekly deals').id));
   state = {
     ...state,
@@ -65,9 +66,10 @@ const art = (state, title) => state.articles.find((a) => a.title === title);
   check('modal closed after save', state.skipPhraseModal === null);
   check('matching UNREAD article marked read', art(state, 'Sponsored: gadget roundup').read === true);
   check('sweep stamps readAt', art(state, 'Sponsored: gadget roundup').readAt === NOW);
-  check('pending download refused without stripping content',
+  check('pending download refused strips full content (cache-leak rule)',
     art(state, 'Sponsored: gadget roundup').dlState === 'none'
-    && art(state, 'Sponsored: gadget roundup').contentHTML === '<p>feed content</p>');
+    && art(state, 'Sponsored: gadget roundup').contentHTML === ''
+    && art(state, 'Sponsored: gadget roundup').contentStatus === 'summary');
   check('intentAt cleared on refused download', !art(state, 'Sponsored: gadget roundup').intentAt);
   check('case-insensitive match (SPONSORED)', art(state, 'SPONSORED weekly deals').read === true);
   check('already-read match keeps its readAt', art(state, 'SPONSORED weekly deals').readAt === NOW);

@@ -145,8 +145,8 @@ const item = (title, day, extra = '') => itemAt(title, `Mon, ${day} Nov 2026 08:
   check('import baseline sync: feed-full articles are none, not offline',
     state.articles.length === 2 && state.articles.every((a) => a.dlState === 'none'),
     state.articles.map((a) => `${a.title}:${a.dlState}`).join(','));
-  check('import baseline sync: feed content still stored',
-    state.articles.every((a) => a.contentStatus === 'full' && a.contentHTML.includes('<p>body</p>')));
+  check('import baseline sync: feed full text NOT kept on none articles (2026-12-21 cache-leak rule)',
+    state.articles.every((a) => a.contentStatus === 'summary' && a.contentHTML === '' && a.summaryHTML.length > 0));
   check('import baseline sync: fetchedAt stays null (not downloaded by us)',
     state.articles.every((a) => a.fetchedAt === null));
   state = apply(state, Handlers.onSyncDone(state, env, { errors: 0 }));
@@ -408,7 +408,7 @@ const item = (title, day, extra = '') => itemAt(title, `Mon, ${day} Nov 2026 08:
   const out = apply(state, Handlers.onRetentionRefuse(state, env, art.id));
   const a = out.articles[0];
   check('retention refuse: pending -> none', a.dlState === 'none', a.dlState);
-  check('retention refuse keeps feed content', a.contentHTML === '<p>feed body</p>' && a.contentStatus === 'full');
+  check('retention refuse strips full content (2026-12-21 cache-leak rule)', a.contentHTML === '' && a.contentStatus === 'summary');
   check('retention refuse leaves no intentAt', a.intentAt === undefined || a.intentAt === null);
   // Only pending articles are affected — offline/failed/none untouched.
   const off = { ...art, id: 'u1::off', dlState: 'offline' };

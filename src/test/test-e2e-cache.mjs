@@ -158,8 +158,10 @@ check('extreme budget empties the image cache (0 of 0)', /(^|\D)0 of 0\b/.test(t
 urls = await cachedUrls();
 check('no images cached at all', !urls.some((u) => u.includes('/img-proxy/')),
   urls.filter((u) => u.includes('/img-proxy/')).join(', '));
+// 2026-12-16+: build output is FLAT (assetsDir: '' for OTA) — hashed JS/CSS
+// bundles live at the scope root, not under /assets/.
 check('app-shell assets still cached (prune keeps them)',
-  urls.some((u) => u.includes('/assets/')) && urls.some((u) => u.endsWith('manifest.json')));
+  urls.some((u) => /\/app-[A-Za-z0-9_-]+\.js$/.test(u)) && urls.some((u) => u.endsWith('manifest.json')));
 
 // ---------- STEP 5: restore budget — self-healing re-cache -----------------
 console.log('STEP 5: clear budget override — next sync re-caches all three');

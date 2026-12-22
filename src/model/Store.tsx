@@ -9,7 +9,7 @@ import { View } from '../view/View';
 import { loadPersisted, savePersisted, runStorageProbe } from './persistence';
 import { initStorage, getStorageStatus } from './storage';
 import { syncAll, computeKeepUrls, fetchTextViaProxyChain, isSyncing, processDownloadQueue } from './sync';
-import { cacheImagesViaSW, checkForSWUpdates, getUpdateToast, pruneImagesViaSW, waitForSWController } from './sw-client';
+import { cacheImagesViaSW, checkForSWUpdates, getUpdateToast, pruneImagesViaSW } from './sw-client';
 import { confirmOtaBoot, otaBootCheck, checkForOtaUpdate } from '../ota/client';
 
 declare const __APP_VERSION__: string;
@@ -54,15 +54,18 @@ export class Store extends Component<{}, any> {
       // keep a cached status fed by its events, falling back to
       // navigator.onLine when the plugin is unavailable (browser build).
       isOnline: (() => {
+        // Browser: read live navigator.onLine each call (it updates on
+        // online/offline transitions and honors test overrides). Previously
+        // web also used a cached closure initialized once at boot that never
+        // updated — so env.isOnline() could stay false (or true) forever.
+        if (!Capacitor.isNativePlatform()) return () => navigator.onLine;
         let online = navigator.onLine;
-        if (Capacitor.isNativePlatform()) {
-          import('@capacitor/network')
-            .then(({ Network }) => {
-              Network.getStatus().then((s) => { online = s.connected; }).catch(() => {});
-              Network.addListener('networkStatusChange', (s) => { online = s.connected; });
-            })
-            .catch(() => {});
-        }
+        import('@capacitor/network')
+          .then(({ Network }) => {
+            Network.getStatus().then((s) => { online = s.connected; }).catch(() => {});
+            Network.addListener('networkStatusChange', (s) => { online = s.connected; });
+          })
+          .catch(() => {});
         return () => online;
       })(),
       // Capacitor migration: tells getProps/view the app runs inside the APK.
@@ -155,8 +158,18 @@ export class Store extends Component<{}, any> {
     window.addEventListener('online', onOnline);
     this.removeOnlineListener = () => window.removeEventListener('online', onOnline);
     document.addEventListener('visibilitychange', () => {
-      if (!document.hidden) this.maybeAutoSync();
-      else void this.flushPersist(); // app going to background — don't leave a dirty debounce behind
+      if (!document.hidden) {
+        // Returning from background (question #6): Android WebView throttles/
+        // suspends JS timers and can kill the renderer while hidden, so a sync
+        // may have stopped mid-article ('in-progress' with nothing running).
+        // Requeue interrupted downloads and resume the queue without forcing
+        // a full feed sync unless auto-sync's own freshness rule says so.
+        this.apply(Handlers.onHealDownloadState(this.getState(), this.env));
+        this.maybeAutoSync();
+        if (!isSyncing() && this.env.isOnline()) void processDownloadQueue(this);
+      } else {
+        void this.flushPersist(); // app going to background — don't leave a dirty debounce behind
+      }
     });
     window.addEventListener('pagehide', () => { void this.flushPersist(); });
 
@@ -191,13 +204,19 @@ export class Store extends Component<{}, any> {
       isLoading: false,
     }, () => {
       applyRoute();
+      // Update-time healing (2026-12-21 user requirement): strip full content
+      // and image bookkeeping from articles saved as 'none' by older builds
+      // and requeue interrupted 'in-progress' downloads immediately on boot,
+      // BEFORE the first render's prune/sync decisions.
+      this.apply(Handlers.onHealDownloadState(this.getState(), this.env));
       // Issue #3: drop read articles older than a week (runs on every boot
       // and after every sync, via onSyncDone in the controller).
       this.apply(Handlers.onPruneReadArticles(this.getState(), this.env));
-      // 2026-12-04 quota fix: one boot-time prune of leaked/opaque cache
-      // entries, then sync (which re-caches proper CORS copies and re-prunes
-      // with a fresh keep-set). Replaces the plain maybeAutoSync call.
-      this.pruneImageCacheOnBoot();
+      // Prune leaked/stale cache entries against CURRENT download intent,
+      // then resume auto-sync + any pending article/image queue.
+      void this.pruneImageCacheOnBoot().then(() => {
+        if (!isSyncing() && this.env.isOnline()) void processDownloadQueue(this);
+      });
       if (updateToast) this.scheduleToastClear();
       // OTA (native only): confirm a successful boot of a downloaded bundle
       // (completes the bootloader's crash/rollback state machine), then check
@@ -231,19 +250,16 @@ export class Store extends Component<{}, any> {
   // quota), the re-cache waits for connectivity.
   private async pruneImageCacheOnBoot() {
     try {
-      if (await waitForSWController()) {
-        const derived = computeKeepUrls(this.getState(), this.env);
-        const keep = (this.state.keepUrls && this.state.keepUrls.length > 0)
-          ? this.state.keepUrls
-          : derived;
-        const deleted = await pruneImagesViaSW(keep);
-        if (deleted > 0) {
-          console.log(`[Store] boot image prune removed ${deleted} stale cache entries`);
-          if (navigator.onLine && !isSyncing()) {
-            syncAll(this);
-            return;
-          }
-        }
+      // Always derive keep from CURRENT 'offline' download intent — never from
+      // a stale persisted keepUrls list that can still contain URLs belonging
+      // to articles whose download was removed or that aged to 'none'. Runs
+      // on native too (pruneImagesViaSW routes to the native file cache), and
+      // runs OFFLINE so cache-leak healing does not need connectivity.
+      const keep = computeKeepUrls(this.getState(), this.env);
+      this.apply({ keepUrls: keep });
+      const deleted = await pruneImagesViaSW(keep, 20000);
+      if (deleted > 0) {
+        console.log(`[Store] boot image prune removed ${deleted} stale cache entries`);
       }
     } catch (e) {
       console.warn('[Store] boot image prune failed:', e);
@@ -317,6 +333,18 @@ export class Store extends Component<{}, any> {
     }
     if (event === 'onSetDownloadIntent') {
       this.apply((Handlers as any).onSetDownloadIntent(this.state, this.env, ...args));
+      // 2026-12-21 bug #3 (cache leak): removing a download must evict its
+      // cached images from CacheStorage / native files IMMEDIATELY — even
+      // offline, when processDownloadQueue below refuses to run. Without this
+      // the cached images stayed on disk and the SW/file cache happily served
+      // them to the non-downloaded article while offline.
+      try {
+        const keep = computeKeepUrls(this.getState(), this.env);
+        this.apply({ keepUrls: keep });
+        void pruneImagesViaSW(keep, 30000).catch(() => {});
+      } catch (e) {
+        console.warn('[Store] intent-change image prune failed:', e);
+      }
       // Work the download queue immediately (issue #4): newly pending
       // articles start fetching now, not on the next feed sync. 2026-12-09:
       // queue-only — a full syncAll here re-fetched EVERY feed on every

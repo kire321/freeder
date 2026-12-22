@@ -34,7 +34,7 @@ Record/replay fixture cache (makes the real-OPML offline suites hermetic):
 Usage:
   python3 src/test/proxy-server.py 8088 dist/ [--record] [--seal]
 """
-import hashlib, http.server, json, mimetypes, os, socketserver, subprocess, sys, tempfile, urllib.parse, urllib.request
+import hashlib, http.server, json, mimetypes, os, socketserver, subprocess, sys, tempfile, time, urllib.parse, urllib.request
 import re
 from datetime import datetime, timedelta, timezone
 from email.utils import format_datetime
@@ -198,7 +198,33 @@ FEEDS['/fixtures/feed-linked-dead.xml'] = '''<?xml version="1.0"?>
 <description>Just a short note.</description></item>
 </channel></rss>'''
 
+# 2026-12-21 regression fixtures:
+#  - feed-heal.xml: an 18-image article (each <img> with src + 2 srcset
+#    candidates = 54 URLs > pre-fix 30 cap that starved images past #10) and a
+#    tall scrollable article for reading-position persistence.
+_GALLERY_IMGS = ''.join(
+    f'<p>Photo {i}:</p><img src="/fixtures/img-big{(i % 4) + 1}.png?g={i}" '
+    f'srcset="/fixtures/img-big{(i % 4) + 1}.png?g={i} 1x, /fixtures/img-big{(i % 4) + 1}.png?gs={i} 2x">'
+    for i in range(18))
+_GALLERY_BODY = '<p>GALLERY-FULL-BODY-MARKER gallery introduction text for offline verification.</p>' + _GALLERY_IMGS + '<p>End of gallery body text.</p>'
+_TALL_BODY = '<h1>Tall Scroll Article</h1><p>TALL-MARKER opening paragraph.</p>' + ''.join(
+    f'<p>TALL-MARKER paragraph {i} — ' + ('padding text for scroll height. ' * 12) + '</p>'
+    for i in range(60))
+FEEDS['/fixtures/feed-heal.xml'] = f'''<?xml version="1.0"?>
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+<channel><title>Heal Fixture</title><link>http://127.0.0.1:8088/fixtures/heal/</link>
+<item><title>Gallery 18 Images</title><link>http://127.0.0.1:8088/fixtures/heal/gallery.html</link><guid>heal-gallery</guid>
+<pubDate>@@DAYSAGO:1@@</pubDate>
+<description><![CDATA[<p>Gallery summary only marker.</p>]]></description>
+<content:encoded><![CDATA[{_GALLERY_BODY}]]></content:encoded></item>
+<item><title>Tall Scroll Article</title><link>http://127.0.0.1:8088/fixtures/heal/tall.html</link><guid>heal-tall</guid>
+<pubDate>@@DAYSAGO:1@@</pubDate>
+<description><![CDATA[<p>Tall summary text.</p>]]></description></item>
+</channel></rss>'''
+
 ARTICLES = {
+    '/fixtures/heal/gallery.html': '<html><body><article><h1>Gallery 18 Images</h1>' + _GALLERY_BODY + '</article></body></html>',
+    '/fixtures/heal/tall.html': '<html><body><article>' + _TALL_BODY + '</article></body></html>',
     '/fixtures/tech/a7.html': '<html><body><nav>NAV</nav><article><h1>Tab A7 review</h1><p>' + ('Review text. ' * 80) + '</p><img src="/fixtures/img-a7.png"/><p>After the image, more analysis of the budget tablet.</p></article><footer>FOOTER</footer></body></html>',
     '/fixtures/tech/pwa.html': '<html><body><article><h1>Offline PWA notes</h1><p>' + ('Service worker notes. ' * 80) + '</p><video src="/vid.mp4"></video></article></body></html>',
     '/fixtures/comic/1.html': '<html><body><div class="entry-content"><img src="/fixtures/img-comic.png"/><p>comic page</p></div></body></html>',
@@ -272,6 +298,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return
 
         if OFFLINE:
+            return self._drop()
+
+        # Stalled image endpoint for bug #2 (stuck "Caching images for …" banner):
+        # never answers within any app timeout (sleeps 75s then closes).
+        if u.path.startswith('/__blackhole__'):
+            time.sleep(75)
             return self._drop()
 
         if u.path in ('/feed-proxy/', '/img-proxy/'):
@@ -391,9 +423,28 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.wfile.write(body.encode())
             return
 
+        if u.path == '/fixtures/feed-blackhole.xml':
+            base_img = f'http://127.0.0.1:{PORT}/__blackhole__'
+            imgs = ''.join(f'<p>b{i}</p><img src="{base_img}/b{i}.png">' for i in range(4))
+            body = f'''<?xml version="1.0"?>
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+<channel><title>Blackhole Fixture</title><link>http://127.0.0.1:{PORT}/fixtures/bh/</link>
+<item><title>Blackhole Images Article</title><link>http://127.0.0.1:{PORT}/fixtures/bh/1.html</link><guid>bh-1</guid>
+<pubDate>@@DAYSAGO:1@@</pubDate>
+<description><![CDATA[<p>Blackhole summary.</p>]]></description>
+<content:encoded><![CDATA[<p>BLACKHOLE-FULL-BODY marker text with images.</p>{imgs}]]></content:encoded></item>
+</channel></rss>'''
+            body = re.sub(r'@@DAYSAGO:(\d+)@@',
+                          lambda m: format_datetime(
+                              datetime.now(timezone.utc) - timedelta(days=int(m.group(1))),
+                              usegmt=True), body)
+            self._headers('application/rss+xml; charset=utf-8')
+            self.wfile.write(body.encode())
+            return
+
         if u.path in FEEDS:
             self._headers('application/rss+xml; charset=utf-8')
-            body = FEEDS[u.path]
+            body = FEEDS[u.path].replace('http://127.0.0.1:8088', f'http://127.0.0.1:{PORT}')
             # Dynamic dates: @@DAYSAGO:n@@ is replaced with a real RFC-822
             # date n days before now. Static dates rot — the app's weekly
             # download prune (issue #4) legitimately strips "old" articles,
@@ -408,7 +459,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
         if u.path in ARTICLES:
             self._headers('text/html; charset=utf-8')
-            self.wfile.write(ARTICLES[u.path].encode())
+            self.wfile.write(ARTICLES[u.path].replace('http://127.0.0.1:8088', f'http://127.0.0.1:{PORT}').encode())
             return
 
         if u.path.startswith('/fixtures/'):

@@ -8,7 +8,7 @@
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "test": "node src/test/test-feeds.mjs && node src/test/test-bodies.mjs && node src/test/test-sync.mjs && node src/test/test-read.mjs && node src/test/test-skipphrase.mjs && node src/test/test-prune.mjs && node src/test/test-downloads.mjs && node src/test/test-native-save.mjs",
+    "test": "node src/test/test-feeds.mjs && node src/test/test-bodies.mjs && node src/test/test-sync.mjs && node src/test/test-read.mjs && node src/test/test-skipphrase.mjs && node src/test/test-prune.mjs && node src/test/test-downloads.mjs && node src/test/test-cache-heal.mjs && node src/test/test-native-save.mjs",
     "cap:sync": "npm run build && cap sync android",
     "android:build": "npm run build && cap sync android && cd android && ./gradlew assembleRelease"
   },

@@ -7,7 +7,11 @@ import { sanitizeArticleHTML, extractArticleHTML } from '../shared/article-extra
 
 export const ARTICLES_PER_FEED = 25;
 export const FULL_CONTENT_PER_FEED = 10;
-export const MAX_IMAGES_PER_ARTICLE = 30;
+// 2026-12-21: was 30 — but an <img> carries BOTH src and 2 slimmed srcset
+// candidates (up to 3 URLs per rendered image), so 30 URLs starved every
+// <img> past roughly the 10th one on image-rich articles. 120 URLs covers
+// full galleries while the byte budget still bounds total cache size.
+export const MAX_IMAGES_PER_ARTICLE = 120;
 export const STALE_MS = 183 * 24 * 3600 * 1000; // ~6 months
 export const AUTOSYNC_MS = 3600 * 1000; // auto-sync when back online after 1h
 // Issue #3: read articles are auto-deleted once they have been read for
@@ -51,6 +55,44 @@ export function isHttpFailureMessage(message) {
   return /^HTTP \d{3}/.test(String(message || ''));
 }
 
+// Cache-leak invariant (user bug #3, 2026-12-21): an article NOT marked for
+// download ('none') must never keep downloaded full text or cached-image
+// bookkeeping on disk or render it in the reader. Only the feed summary
+// survives as a preview. Supersedes the 2026-12-01/06 "keep feed content on
+// none" rule that let OPML-imported backlog and refused downloads read in
+// full offline without a download chip.
+// Transient stash (module-level, NEVER persisted) of feed-provided inline
+// full content for articles that land on dlState 'none'. The cache-leak rule
+// strips full content from 'none' articles at merge time — but when the user
+// EXPLICITLY downloads such an article, the feed copy it originally arrived
+// with satisfies the download without a separate page fetch (full-text feeds
+// like Grizzle/Substack, probe A). Cleared at the start of every syncAll; a
+// restart empties it and the queue falls back to a real page fetch.
+const feedInlineContent = new Map();
+const FEED_INLINE_MAX_ENTRIES = 500;
+const FEED_INLINE_MAX_BYTES = 512 * 1024;
+export function rememberFeedInlineContent(id, html) {
+  if (typeof html !== 'string' || html.length === 0 || html.length > FEED_INLINE_MAX_BYTES) return;
+  if (feedInlineContent.size >= FEED_INLINE_MAX_ENTRIES) {
+    feedInlineContent.delete(feedInlineContent.keys().next().value);
+  }
+  feedInlineContent.set(id, html);
+}
+export function peekFeedInlineContent(id) { return feedInlineContent.get(id); }
+export function consumeFeedInlineContent(id) { feedInlineContent.delete(id); }
+export function clearFeedInlineContent() { feedInlineContent.clear(); }
+
+function stripNoneDownloadFields(rec) {
+  return {
+    ...rec,
+    contentHTML: '',
+    imageUrls: [],
+    contentStatus: rec.summaryHTML ? 'summary' : 'none',
+    fetchedAt: null,
+    intentAt: null,
+  };
+}
+
 export function normalizeLoadedState(feeds, articles) {
   return {
     feeds: (feeds || []).map((f) => ({
@@ -64,10 +106,11 @@ export function normalizeLoadedState(feeds, articles) {
       // logic already keeps first-sync ingest at 'none').
       importedAt: f.importedAt ?? f.lastSync ?? 0,
     })),
-    articles: (articles || []).map((a) => ({
-      ...a,
-      dlState: a.dlState === 'in-progress' ? 'pending' : (DOWNLOAD_STATES.includes(a.dlState) ? a.dlState : 'none'),
-    })),
+    articles: (articles || []).map((a) => {
+      const dlState = a.dlState === 'in-progress' ? 'pending' : (DOWNLOAD_STATES.includes(a.dlState) ? a.dlState : 'none');
+      const base = { ...a, dlState, scrollPos: Number(a.scrollPos) || 0 };
+      return dlState === 'none' ? stripNoneDownloadFields(base) : base;
+    }),
   };
 }
 
@@ -360,6 +403,15 @@ const articleViewCache = new WeakMap();
 function articleViewProps(a, feedTitle) {
   const cached = articleViewCache.get(a);
   if (cached && cached.feedTitle === feedTitle) return cached;
+  // List-card thumbnail is an online preview from the feed summary (SW never
+  // caches preview requests — lesson #35). Do NOT read it from imageUrls:
+  // 'none' articles have imageUrls stripped by the cache-leak rule, and their
+  // list cards should still show their summary thumbnail when online.
+  let summaryThumb = null;
+  const sumHtml = String(a.summaryHTML || '').slice(0, 16384);
+  const m = /<img\b[^>]*\bsrc=["']([^"']+)["']/i.exec(sumHtml);
+  if (m && /^https?:\/\//i.test(m[1])) summaryThumb = m[1];
+  const thumb = (a.imageUrls || [])[0] || summaryThumb || null;
   const view = {
     id: a.id,
     feedId: a.feedId,
@@ -369,8 +421,8 @@ function articleViewProps(a, feedTitle) {
     read: !!a.read,
     dlState: a.dlState || 'none',
     hasContent: a.contentStatus === 'full',
-    imageCount: (a.imageUrls || []).length,
-    thumb: (a.imageUrls || [])[0] || null,
+    imageCount: thumb ? Math.max(1, (a.imageUrls || []).length) : 0,
+    thumb,
     // The excerpt shows at most 200 chars — stripping a bounded prefix of the
     // HTML is enough, and guards against pathological multi-MB single-tag
     // bodies that would otherwise make the regex cost unbounded.
@@ -440,14 +492,25 @@ export function getProps(state, env) {
       skipPhrase: f.skipPhrase || null,
       articleCount: state.articles.filter((a) => a.feedId === f.id).length,
     })),
-    // Skip-phrase modal (backlog item 3): null when closed; feedId+context when open.
-    skipPhraseModal: state.skipPhraseModal
-      ? {
-          feedId: state.skipPhraseModal,
-          feedTitle: feedById[state.skipPhraseModal]?.title || '',
-          phrase: feedById[state.skipPhraseModal]?.skipPhrase || '',
-        }
-      : null,
+    // Skip-phrase modal: null when closed. Opened from a feed row (state is
+    // the feedId string) it prefills the feed's current phrase; opened from
+    // the article long-press menu (state is {feedId, prefill, fromArticle}) it
+    // prefills with the article's title by default (feature #5, 2026-12-21).
+    skipPhraseModal: (() => {
+      const m = state.skipPhraseModal;
+      if (!m) return null;
+      const feedId = typeof m === 'string' ? m : m.feedId;
+      const f = feedById[feedId];
+      const phrase = f?.skipPhrase || '';
+      const isArt = typeof m === 'object' && !!m.fromArticle;
+      return {
+        feedId,
+        feedTitle: f?.title || '',
+        phrase,
+        initialValue: isArt ? String(m.prefill ?? '') : phrase,
+        fromArticle: isArt,
+      };
+    })(),
     counts: {
       feeds: state.feeds.length,
       articles: state.articles.length,
@@ -686,7 +749,7 @@ export const Handlers = {
             : (prev?.contentStatus === 'full' && !item.contentHTML
                 ? 'full'
                 : (item.contentHTML ? 'full' : (prev?.contentStatus || 'summary'))),
-          imageUrls: [...new Set([...(prev?.imageUrls || []), ...collected])].slice(0, 30),
+          imageUrls: [...new Set([...(prev?.imageUrls || []), ...collected])].slice(0, MAX_IMAGES_PER_ARTICLE),
           // New articles that are NOT downloaded by default arrive as READ
           // (user decision 2026-12-05): an article we chose not to download
           // is not "new unread mail" — it is catalogue. Only downloaded
@@ -702,13 +765,31 @@ export const Handlers = {
           // without it the very next sync drops the stamp and the retention
           // gate refuses an old article the user explicitly asked to download.
           intentAt: prev?.intentAt || null,
-          // Skipped articles never carry download intention. An already
-          // downloaded ('offline') record keeps its content; a merely queued
-          // ('pending') one is refused without stripping.
+          // Per-article reading position (feature #4, 2026-12-21): survives
+          // re-merges so background syncs never jump an open or saved article
+          // back to the top.
+          scrollPos: prev?.scrollPos || 0,
           dlState: skipped
             ? (prev && prev.dlState !== 'pending' ? prev.dlState : 'none')
             : (prev?.dlState ?? newDlState),
         };
+        // Cache-leak guard (2026-12-21): any article landing on 'none' (new
+        // backlog item, skipped download, or prior 'none') loses its full
+        // content and image cache list so non-downloaded articles never keep
+        // full text/images in storage or on screen.
+        if (record.dlState === 'none') {
+          // The feed's inline copy may still satisfy an EXPLICIT download:
+          // stash it transiently (never persisted, never displayed) for the
+          // download queue. Without this, full-text feeds lost their content
+          // to the cache-leak strip and the queue re-fetched the page.
+          if (cleanContent?.html) rememberFeedInlineContent(id, cleanContent.html);
+          const stripped = stripNoneDownloadFields(record);
+          record.contentHTML = stripped.contentHTML;
+          record.imageUrls = stripped.imageUrls;
+          record.contentStatus = stripped.contentStatus;
+          record.fetchedAt = stripped.fetchedAt;
+          record.intentAt = stripped.intentAt;
+        }
         if (prev) {
           articles = articles.map((a) => (a.id === id ? record : a));
         } else {
@@ -823,17 +904,38 @@ export const Handlers = {
 
   // Retention-gate refusal from sync.ts backfillContent: an implicit
   // backlog download that is past the one-week window transitions to
-  // 'none' WITHOUT stripping content — unlike Remove download, no one
-  // asked to delete anything, and the article may hold feed-provided
-  // content that costs nothing to keep.
+  // 'none'. Per 2026-12-21 cache-leak rule, 'none' articles never retain
+  // full content — strip contentHTML along with the download intent.
   onRetentionRefuse(state, env, articleId) {
     return {
       articles: state.articles.map((a) =>
         a.id === articleId && a.dlState === 'pending'
-          ? { ...a, dlState: 'none' }
+          ? stripNoneDownloadFields({ ...a, dlState: 'none' })
           : a,
       ),
     };
+  },
+
+  // Boot/update healing pass for past download states (2026-12-21 user
+  // requirement): articles already saved by older builds as 'none' may hold
+  // cached feed contentHTML; strip that content immediately so installing
+  // the update visibly fixes non-downloaded articles without waiting for a
+  // full feed sync. Interrupted 'in-progress' downloads requeue as 'pending'.
+  onHealDownloadState(state, env) {
+    let changed = false;
+    const articles = (state.articles || []).map((a) => {
+      if (a.dlState === 'in-progress') {
+        changed = true;
+        return { ...a, dlState: 'pending' };
+      }
+      if ((a.dlState || 'none') === 'none'
+          && (a.contentHTML || (a.imageUrls && a.imageUrls.length) || a.fetchedAt || a.intentAt || a.contentStatus === 'full')) {
+        changed = true;
+        return stripNoneDownloadFields({ ...a, dlState: 'none' });
+      }
+      return a;
+    });
+    return changed ? { articles } : {};
   },
 
   // Weekly cleanup (issues #3 + #4), run at boot and after every sync:
@@ -986,6 +1088,19 @@ export const Handlers = {
     return { skipPhraseModal: feedId };
   },
 
+  // Feature #5 (2026-12-21): article long-press menu entry — same per-feed
+  // skip-phrase setting, but prefilled with the pressed article's title so
+  // the user can trim it down to a reusable skip phrase. Closes the action
+  // menu so the modal opens cleanly on top.
+  onOpenArticleSkipPhrase(state, env, articleId) {
+    const article = (state.articles || []).find((a) => a.id === articleId);
+    if (!article) return { actionMenu: null };
+    return {
+      actionMenu: null,
+      skipPhraseModal: { feedId: article.feedId, prefill: article.title || '', fromArticle: true },
+    };
+  },
+
   onCloseSkipPhraseModal(state, env) {
     return { skipPhraseModal: null };
   },
@@ -1009,9 +1124,11 @@ export const Handlers = {
             read: true,
             readAt: env.now(),
             // Skipped articles get no download intention: a queued download
-            // is refused WITHOUT stripping content (onRetentionRefuse
-            // semantics — v3.14).
-            ...(a.dlState === 'pending' ? { dlState: 'none', intentAt: null } : {}),
+            // moves to 'none' and, per the 2026-12-21 cache-leak rule, strips
+            // full content along with intentAt (same as onRetentionRefuse).
+            ...(a.dlState === 'pending'
+              ? { dlState: 'none', intentAt: null, contentHTML: '', imageUrls: [], contentStatus: a.summaryHTML ? 'summary' : 'none', fetchedAt: null }
+              : {}),
           };
         })
       : state.articles;
@@ -1030,6 +1147,18 @@ export const Handlers = {
   onMarkArticleRead(state, env, articleId, read = true) {
     return {
       articles: state.articles.map((a) => (a.id === articleId ? { ...a, read, readAt: read ? env.now() : null } : a)),
+    };
+  },
+
+  // Feature #4 (2026-12-21): remember the reading position of an article so
+  // reopening it later (even after an app restart) resumes right there.
+  // Dedupes sub-6px jitter so scroll listeners never write per pixel.
+  onSaveArticleScroll(state, env, articleId, scrollTop) {
+    const y = Math.max(0, Math.round(Number(scrollTop) || 0));
+    const a = (state.articles || []).find((x) => x.id === articleId);
+    if (!a || Math.abs((a.scrollPos || 0) - y) < 6) return {};
+    return {
+      articles: state.articles.map((x) => (x.id === articleId ? { ...x, scrollPos: y } : x)),
     };
   },
 

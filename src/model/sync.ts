@@ -6,8 +6,9 @@
 import {
   Handlers, parseFeed, extractArticleHTML,
   MAX_IMAGES_PER_ARTICLE, DOWNLOAD_TTL_MS, isHttpFailureMessage,
+  clearFeedInlineContent, peekFeedInlineContent, consumeFeedInlineContent,
 } from '../controller/controller.js';
-import { collectImageUrlsFromHTML } from '../shared/article-extract.js';
+import { collectPrimaryFirstImageUrls } from '../shared/article-extract.js';
 import { cacheImagesViaSW, deleteImagesViaSW, findImagesInCache, pruneImagesViaSW, verifyImagesInSW, waitForSWController } from './sw-client';
 
 export interface SyncHost {
@@ -129,20 +130,31 @@ async function imageBudgetBytes(): Promise<number> {
 
 // The image URLs an article deserves cached — derived from CURRENT html only
 // (art.imageUrls may hold stale pre-rewrite URLs), same derivation the
-// prefetch uses, so keep-sets and prefetched sets always agree.
+// prefetch uses, so keep-sets and prefetched sets always agree. Primary
+// `src` URLs come first so the per-article cap can never starve a later
+// image's default URL in favor of an earlier image's srcset variants
+// (2026-12-21 bug #1: some images downloaded, others random/missing).
 export function computeArticleImageUrls(art: any, env: any): string[] {
   const html = art.contentHTML || art.summaryHTML || '';
-  return collectImageUrlsFromHTML(html, art.link || '', env.DOMParser).slice(0, MAX_IMAGES_PER_ARTICLE);
+  return collectPrimaryFirstImageUrls(html, art.link || '', env.DOMParser).slice(0, MAX_IMAGES_PER_ARTICLE);
+}
+
+function applyTestImgPrefix(u: string, prefix: string): string {
+  if (!prefix || u.startsWith(prefix)) return u;
+  return prefix + encodeURIComponent(u);
 }
 
 // Every image URL that deserves caching right now: all download-intended
-// articles. Used for the boot-time prune fallback when no keep-set was
-// persisted yet (first launch after the 2026-12-04 fix).
+// articles. Used for the boot-time prune and offline intent-removal prune so
+// non-downloaded articles NEVER keep cached images (2026-12-21 bug #3).
+// Applies the e2e img-prefix hook so the keep-set matches the URLs actually
+// written into CacheStorage in hermetic replay tests.
 export function computeKeepUrls(state: any, env: any): string[] {
+  const testPrefix = (globalThis as any).localStorage?.getItem?.('freeder-test-img-prefix') || '';
   const urls = new Set<string>();
   for (const art of state.articles || []) {
     if (art.dlState !== 'offline') continue;
-    for (const u of computeArticleImageUrls(art, env)) urls.add(u);
+    for (const u of computeArticleImageUrls(art, env)) urls.add(applyTestImgPrefix(u, testPrefix));
   }
   return [...urls];
 }
@@ -204,6 +216,10 @@ export async function syncAll(host: SyncHost, onlyFeedIds?: string[], opts?: { n
   try {
     const state = host.getState();
     host.apply(Handlers.onSyncStart(state, env));
+    // Fresh sync run: the transient feed-inline stash is re-filled by the
+    // merges below; drop whatever the previous run left so removed feeds'
+    // articles cannot linger.
+    clearFeedInlineContent();
 
     const feeds = host.getState().feeds.filter((f: any) => !onlyFeedIds || onlyFeedIds.includes(f.id));
     const total = Math.max(1, feeds.length);
@@ -289,6 +305,14 @@ export async function syncAll(host: SyncHost, onlyFeedIds?: string[], opts?: { n
     }
     newArticlesThisSync += selected.length;
 
+    // Retention/legacy-strip pruning BEFORE image prefetch (2026-12-21):
+    // previously onPruneReadArticles ran only inside onSyncDone AFTER
+    // prefetch, so week-old downloads got images cached and then moved to
+    // 'none', leaving orphans until the next sync. Moving them to 'none'
+    // first keeps prefetch + keep-set + prune consistent within one run.
+    host.apply(Handlers.onPruneReadArticles(host.getState(), env));
+    host.apply(Handlers.onHealDownloadState(host.getState(), env));
+
     await backfillContent(host, onlyFeedIds);
     await prefetchImages(host);
 
@@ -303,7 +327,16 @@ export async function syncAll(host: SyncHost, onlyFeedIds?: string[], opts?: { n
     // Pick up any feed still pending (added mid-sync, or unreachable earlier)
     const pending = host.getState().feeds.filter((f: any) => f.status === 'pending').map((f: any) => f.id);
     if (pending.length > 0) resyncQueue = mergeQueue(resyncQueue, pending);
+  } catch (e) {
+    // 2026-12-21 bug #2: previously ANY throw from prefetch/backfill escaped
+    // syncAll without calling onSyncDone, leaving state.isSyncing === true and
+    // the "Caching images for …" banner stuck on screen FOREVER (module-level
+    // `syncing` reset in finally, UI flag never did). Contain + clean up here.
+    console.error('[sync] syncAll aborted by unexpected error:', e);
   } finally {
+    if (host.getState().isSyncing) {
+      host.apply({ isSyncing: false, syncProgress: { done: 0, total: 0, label: '' } });
+    }
     syncing = false;
     const next = resyncQueue;
     resyncQueue = null;
@@ -377,6 +410,8 @@ export async function processDownloadQueue(host: SyncHost): Promise<void> {
   try {
     await backfillContent(host);
     await prefetchImages(host);
+  } catch (e) {
+    console.error('[sync] processDownloadQueue error:', e);
   } finally {
     processingQueue = false;
     if (queueAgain) {
@@ -429,6 +464,26 @@ async function backfillContent(host: SyncHost, onlyFeedIds?: string[]): Promise<
     host.apply(Handlers.onSyncProgress(host.getState(), env, { label: `Fetching article ${Math.min(done + 1, candidates.length)}/${candidates.length}: ${art.title.slice(0, 40)}…` }));
     host.apply(Handlers.onDownloadStart(host.getState(), env, art.id));
     try {
+      // Feed-provided inline content (full-text feeds): an explicit download
+      // is satisfied from the feed copy the article arrived with — no page
+      // fetch. The stash is transient; after a restart it is empty and the
+      // fetch path below runs instead.
+      const inline = peekFeedInlineContent(art.id);
+      if (inline) {
+        const inlineText = inline.replace(/<[^>]*>/g, '').trim();
+        const inlineUrls = computeArticleImageUrls({ ...art, contentHTML: inline }, env);
+        if (inlineText.length >= 100 || inlineUrls.length > 0) {
+          consumeFeedInlineContent(art.id);
+          backfillSucceeded++;
+          host.apply(Handlers.onArticleContent(host.getState(), env, art.id, {
+            html: inline,
+            imageUrls: inlineUrls.slice(0, MAX_IMAGES_PER_ARTICLE),
+            status: 'full',
+          }));
+          done++;
+          return;
+        }
+      }
       const html = await fetchTextViaProxyChain(art.link, host.getState().proxyUrl || '');
       const extracted = extractArticleHTML(html, art.link, env.DOMParser);
       if (extracted.html.replace(/<[^>]*>/g, '').trim().length < 100 && !extracted.imageUrls.length) {
@@ -491,6 +546,25 @@ function rewriteImagesForTest(html: string, urls: string[], prefix: string, DOMP
 // cached entry that is not in the final keep-set (leaked preview thumbnails,
 // stale feed responses, pre-fix opaque junk) and persist the keep-set.
 async function prefetchImages(host: SyncHost): Promise<void> {
+  try {
+    await prefetchImagesInner(host);
+  } catch (e) {
+    // Never let an unexpected cache/bridge error abort syncAll before
+    // onSyncDone (bug #2 stuck banner). Still try to refresh stats.
+    console.error('[sync] prefetchImages error (contained):', e);
+    try {
+      const { keepUrls } = host.getState();
+      const { present } = await findImagesInCache(keepUrls || []);
+      host.setImageStats({
+        total: (keepUrls || []).length,
+        cached: present.size,
+        failed: (keepUrls || []).filter((u: string) => !present.has(u)),
+      });
+    } catch { /* best-effort stats */ }
+  }
+}
+
+async function prefetchImagesInner(host: SyncHost): Promise<void> {
   const { env } = host;
   const state = host.getState();
   const testPrefix = (globalThis as any).localStorage?.getItem?.('freeder-test-img-prefix') || '';
@@ -509,12 +583,12 @@ async function prefetchImages(host: SyncHost): Promise<void> {
     if (testPrefix && html.includes('<img') && !html.includes(testPrefix)) {
       const rw = rewriteImagesForTest(html, fromHtml, testPrefix, env.DOMParser);
       html = rw.html;
-      fromHtml = rw.imageUrls.slice(0, MAX_IMAGES_PER_ARTICLE);
       host.apply(Handlers.onArticleContent(host.getState(), env, art.id, {
-        html, imageUrls: fromHtml, status: 'full',
+        html, imageUrls: rw.imageUrls.slice(0, MAX_IMAGES_PER_ARTICLE), status: 'full',
       }));
     }
-    candidates.push({ art, urls: fromHtml });
+    const freshArt = host.getState().articles.find((a: any) => a.id === art.id) || art;
+    candidates.push({ art: freshArt, urls: computeArticleImageUrls(freshArt, env).map((u) => applyTestImgPrefix(u, testPrefix)) });
   }
   // Newest first: the budget buys the freshest downloads.
   candidates.sort((a, b) => (b.art.publishedAt || 0) - (a.art.publishedAt || 0));
@@ -569,9 +643,12 @@ async function prefetchImages(host: SyncHost): Promise<void> {
   const verified: Record<string, 1> = { ...(state.verifiedImages || {}) };
   {
     const unverified = [...keep].filter((u) => !verified[u]);
-    if (unverified.length > 0) {
+    // Chunked so a large keep-set cannot exceed one message's timeout and
+    // silently drop decode stamps for thousands of images.
+    for (let i = 0; i < unverified.length; i += 60) {
+      const chunk = unverified.slice(i, i + 60);
       host.apply(Handlers.onSyncProgress(host.getState(), env, { label: `Verifying ${unverified.length} cached images…` }));
-      const res = await verifyImagesInSW(unverified);
+      const res = await verifyImagesInSW(chunk, 45000);
       for (const u of res.verified) verified[u] = 1;
       for (const [u, s] of Object.entries(res.sizes || {})) sizes[u] = s;
       const bad = res.undecodable;
@@ -584,9 +661,23 @@ async function prefetchImages(host: SyncHost): Promise<void> {
         for (const u of bad) delete sizes[u];
         const rr = await cacheImagesViaSW(bad, state.proxyUrl || '');
         for (const [u, s] of Object.entries(rr.sizes || {})) sizes[u] = s;
-        const res2 = await verifyImagesInSW(bad);
+        const res2 = await verifyImagesInSW(bad, 45000);
         for (const u of res2.verified) verified[u] = 1;
         for (const [u, s] of Object.entries(res2.sizes || {})) sizes[u] = s;
+      }
+    }
+  }
+
+  // Re-sync keep-set against CURRENT intent (2026-12-21 cache-leak race
+  // guard): if the user removed a download while prefetch/verify was in
+  // flight, never re-persist or keep-cache that article's URLs at the end.
+  {
+    const currentDeserved = new Set(computeKeepUrls(host.getState(), env));
+    for (const u of [...keep]) {
+      if (!currentDeserved.has(u)) {
+        keep.delete(u);
+        delete sizes[u];
+        delete verified[u];
       }
     }
   }
