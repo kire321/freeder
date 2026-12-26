@@ -24,7 +24,7 @@
 //    cache fallback when offline. Hashed assets and images are cache-first.
 //
 // BUILD: 2026-12-21-03
-const CACHE_NAME = 'freeder-2026-12-23-01';
+const CACHE_NAME = 'freeder-2026-12-26-01';
 const VERSION = '2026-12-21-01';
 const CONTENT_CACHE_NAME = 'freeder-content-v1';
 
