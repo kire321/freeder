@@ -4,7 +4,7 @@
 import { DOMParser } from 'linkedom';
 import {
   makeInitialState, parseFeed,
-  Handlers, READ_ARTICLE_TTL_MS,
+  Handlers, READ_ARTICLE_TTL_MS, DOWNLOAD_TTL_MS,
 } from '../controller/controller.js';
 
 let failures = 0;
@@ -134,6 +134,51 @@ const syncedState = () => {
     { ok: true, feed: parseFeed(RSS, 'https://f.example.com/feed', DOMParser), mergeItems: [] }));
   const after = state.articles.find((a) => a.id === art.id);
   check('re-sync preserves readAt', after.readAt === NOW && after.read === true);
+}
+
+// ---------- pruned read articles must NOT resurrect as unread on next sync ----------
+// Full two-sync cycle behind the 2026-12-30 report: an item is ingested fresh on
+// a content:encoded feed, read, auto-deleted after a week of being read, and still
+// present in the feed XML on the next sync. It must come back READ (catalogue),
+// never as a week-old unread "Summary only" card.
+{
+  let now = Date.UTC(2026, 11, 22, 12, 0, 0); // Dec 22
+  const env = makeEnv({ now: () => now });
+  let state = makeInitialState();
+  state = apply(state, Handlers.onAddFeed(state, env, 'https://sub.example.com/feed'));
+  state = apply(state, Handlers.onSyncDone(state, env, { errors: 0 })); // baseline flip
+
+  const xml = `<?xml version="1.0"?><rss version="2.0"><channel><title>Sub</title><link>https://sub.example.com</link>
+    <item><title>Old post</title><link>https://sub.example.com/old</link><pubDate>Tue, 22 Dec 2026 08:00:00 GMT</pubDate>
+      <description>short summary</description><content:encoded><![CDATA[<p>full feed body</p>]]></content:encoded></item>
+  </channel></rss>`;
+  const feedId = state.feeds[0].id;
+  const syncOnce = () => {
+    const parsed = parseFeed(xml, feedId, DOMParser);
+    state = apply(state, Handlers.onFeedSynced(state, env, feedId, { ok: true, feed: parsed }));
+    state = apply(state, Handlers.onPruneReadArticles(state, env));
+    state = apply(state, Handlers.onSyncDone(state, env, { errors: 0 }));
+  };
+
+  syncOnce();
+  const first = state.articles.find((a) => a.title === 'Old post');
+  check('cycle day 0: fresh content:encoded item starts unread',
+    first && first.dlState === 'offline' && first.read === false);
+
+  // User reads it; 8 days later weekly cleanup deletes it while it is still in the feed XML.
+  state = apply(state, Handlers.onMarkArticleRead(state, env, first.id, true));
+  now = Date.UTC(2026, 11, 30, 12, 0, 0); // Dec 30
+  state = apply(state, Handlers.onPruneReadArticles(state, env));
+  check('cycle day 8: read >1 week is deleted before sync',
+    !state.articles.some((a) => a.title === 'Old post'));
+
+  syncOnce();
+  const readded = state.articles.find((a) => a.title === 'Old post');
+  check('cycle next sync: re-ingested old item is Summary-only READ, not unread',
+    readded && readded.read === true && readded.dlState === 'none' && readded.contentStatus === 'summary',
+    JSON.stringify(readded && { read: readded.read, dl: readded.dlState, cs: readded.contentStatus }));
+  check('cycle next sync: unread count stays 0',
+    state.articles.filter((a) => !a.read).length === 0);
 }
 
 console.log(failures === 0 ? 'ALL CHECKS PASSED' : `${failures} FAILURES`);

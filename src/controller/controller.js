@@ -724,11 +724,16 @@ export const Handlers = {
         // Anything else starts per the feed's download baseline — but an
         // article already past the one-week retention window goes straight
         // to 'none': downloading it would just be pruned in the same run.
-        const newDlState = item.contentHTML
-          ? (feedBaseline && afterImport ? 'offline' : 'none')
-          : (feedBaseline && afterImport && (!item.publishedAt || now - item.publishedAt <= DOWNLOAD_TTL_MS)
-              ? 'pending'
-              : 'none');
+        // The age gate MUST cover BOTH branches (content:encoded included):
+        // weekly read-cleanup deletes read articles, and the next sync sees
+        // the feed's older items as "new". With content:encoded exempt from
+        // the age gate they landed 'offline' + UNREAD and were then stripped
+        // to 'none' ("Summary only") by the post-merge prune — week-old
+        // articles resurrecting as unread after syncing (2026-12-30).
+        const withinRetentionWindow = !item.publishedAt || now - item.publishedAt <= DOWNLOAD_TTL_MS;
+        const newDlState = feedBaseline && afterImport && withinRetentionWindow
+          ? (item.contentHTML ? 'offline' : 'pending')
+          : 'none';
         const skipped = !!skipPhrase && (item.title || '').toLowerCase().includes(skipPhrase);
         const record = {
           id,

@@ -375,6 +375,32 @@ const item = (title, day, extra = '') => itemAt(title, `Mon, ${day} Nov 2026 08:
   check('in-window download: pending + unread', fresh.dlState === 'pending' && fresh.read === false);
 }
 
+// ---------- content:encoded past the 7-day window ALSO lands 'none' + read ----------
+// Regression (2026-12-30): the age gate previously covered only the non-contentHTML
+// branch, so week-old Substack/WordPress items with content:encoded landed 'offline'
+// + unread, then got stripped to 'none' ("Summary only") by the post-merge prune.
+{
+  let state = makeInitialState();
+  const env = makeEnv();
+  state = apply(state, Handlers.onAddFeed(state, env, 'https://f.example.com/feed'));
+  state = apply(state, Handlers.onSyncDone(state, env, { errors: 0 })); // baseline flip
+  const enc = (body) => `<content:encoded><![CDATA[<p>${body}</p>]]></content:encoded>`;
+  const parsed = parseFeed(RSS(
+    itemAt('EncFresh', 'Mon, 28 Nov 2026 08:00:00 GMT', enc('fresh full body')) +
+    itemAt('EncOld', 'Sun, 20 Nov 2026 08:00:00 GMT', enc('eight-day-old full body')) +
+    itemAt('EncAncient', 'Mon, 05 Oct 2026 08:00:00 GMT', enc('months-old full body'))
+  ), 'https://f.example.com/feed', DOMParser);
+  state = apply(state, Handlers.onFeedSynced(state, env, state.feeds[0].id, { ok: true, feed: parsed }));
+  const byTitle = Object.fromEntries(state.articles.map((a) => [a.title, a]));
+  check('content:encoded in-window item lands offline + unread',
+    byTitle.EncFresh.dlState === 'offline' && byTitle.EncFresh.read === false);
+  check('content:encoded 8-day-old item lands none + read + summary',
+    byTitle.EncOld.dlState === 'none' && byTitle.EncOld.read === true && byTitle.EncOld.contentStatus === 'summary' && byTitle.EncOld.contentHTML === '',
+    JSON.stringify({ dl: byTitle.EncOld.dlState, read: byTitle.EncOld.read }));
+  check('content:encoded months-old item lands none + read',
+    byTitle.EncAncient.dlState === 'none' && byTitle.EncAncient.read === true);
+}
+
 // ---------- explicit download intent (intentAt) ----------
 {
   let state = makeInitialState();
