@@ -20,7 +20,10 @@ export default defineConfig({
     // a staged update bundle against the APK's own web layer.
     name: 'freeder-ota-version-in-html',
     transformIndexHtml(html) {
-      return html.replace('__OTA_VERSION__', JSON.stringify(OTA_VERSION))
+      // split/join (not String.replace) so ALL occurrences are replaced — a
+      // single replace() once hit the comment mention and left the code's
+      // '__OTA_VERSION__' literal untouched. Token in index.html is unquoted.
+      return html.split('__OTA_VERSION__').join(JSON.stringify(OTA_VERSION))
     },
   }],
   define: {
