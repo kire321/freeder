@@ -78,7 +78,10 @@
         // The web-layer version BAKED INTO THIS APK (injected at build time,
         // same value as "2026.12.15.15" in src/ota/client.ts). A staged OTA
         // bundle is only booted when it is NEWER than the APK's own code.
-        var APK_VERSION = '__OTA_VERSION__';
+        // UNQUOTED token on purpose: vite.config.ts split/join-replaces every
+        // occurrence with JSON.stringify(OTA_VERSION); quoting here nests
+        // quotes and parseInt then reads the version's first part as 0.
+        var APK_VERSION = "2026.12.15.15";
         function compareVersions(a, b) {
           function tuple(v) {
             return String(v).split('.').map(function (p) {
